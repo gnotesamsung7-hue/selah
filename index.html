@@ -1,0 +1,1844 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Selah — Prayer Companion</title>
+<meta name="description" content="Selah: a calm, offline prayer companion. Pause, pray, remember what God has done.">
+<meta name="theme-color" content="#FAF8F5" id="metaTheme">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Selah">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%235C7457'/%3E%3Cpath d='M19 41c9 1 17-6 26-20-1 15-11 26-26 20z' fill='%23FAF8F5'/%3E%3C/svg%3E">
+<!-- Theme is set before first paint so the app never flashes the wrong theme -->
+<script>
+(function () {
+  var t = null;
+  try { t = localStorage.getItem('selah.theme'); } catch (e) {}
+  if (t !== 'light' && t !== 'dark') {
+    t = (window.matchMedia && matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
+  }
+  document.documentElement.setAttribute('data-theme', t);
+  if (/^https?:$/.test(location.protocol)) { // hosted: enable "Add to Home screen" install
+    var m = document.createElement('link'); m.rel = 'manifest'; m.href = 'manifest.webmanifest'; document.head.appendChild(m);
+    var a = document.createElement('link'); a.rel = 'apple-touch-icon'; a.href = 'icon-192.png'; document.head.appendChild(a);
+  }
+})();
+</script>
+<style>
+/* =====================================================================
+   1. DESIGN TOKENS  (Sanctuary Linen = light, Evening Slate = dark)
+   ===================================================================== */
+:root {
+  --bg: #FAF8F5;
+  --card: #FFFFFF;
+  --card-2: #F3EFE8;
+  --primary: #5C7457;
+  --primary-strong: #4A5F46;
+  --primary-soft: rgba(92, 116, 87, .12);
+  --on-primary: #FFFFFF;
+  --accent: #C59B27;
+  --accent-text: #7E5F0F;
+  --accent-soft: rgba(197, 155, 39, .15);
+  --text: #232624;
+  --muted: #62675F;
+  --border: #E4DED3;
+  --danger: #9C3D2E;
+  --focus: #B0861A;
+  --shadow: 0 1px 2px rgba(35, 38, 36, .05), 0 8px 24px rgba(35, 38, 36, .06);
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --radius: 20px;
+  --nav-h: 66px;
+  --safe-b: env(safe-area-inset-bottom, 0px);
+  color-scheme: light;
+}
+[data-theme="dark"] {
+  --bg: #14171A;
+  --card: #1D2226;
+  --card-2: #242A2F;
+  --primary: #7E9A78;
+  --primary-strong: #9AB394;
+  --primary-soft: rgba(126, 154, 120, .17);
+  --on-primary: #0F140E;
+  --accent: #D9B24C;
+  --accent-text: #D9B24C;
+  --accent-soft: rgba(217, 178, 76, .15);
+  --text: #EAE6DF;
+  --muted: #A9A59C;
+  --border: #31383E;
+  --danger: #E59383;
+  --focus: #D9B24C;
+  --shadow: 0 1px 2px rgba(0, 0, 0, .35), 0 10px 28px rgba(0, 0, 0, .28);
+  color-scheme: dark;
+}
+
+/* Category dot colours (work on both themes) */
+.cat-Family { --cat: #6F8F69; }
+.cat-Gratitude { --cat: #C59B27; }
+.cat-Guidance { --cat: #5B7A99; }
+.cat-Health { --cat: #4F8A83; }
+.cat-Work { --cat: #9A7656; }
+.cat-Intercession { --cat: #94648A; }
+
+/* =====================================================================
+   2. BASE & LAYOUT
+   ===================================================================== */
+*, *::before, *::after { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font: 16px/1.55 var(--sans);
+  -webkit-font-smoothing: antialiased;
+  transition: background-color .4s ease, color .4s ease;
+  min-height: 100vh;
+}
+body.modal-open { overflow: hidden; }
+h1, h2, h3 { font-family: var(--serif); font-weight: 600; letter-spacing: -.01em; margin: 0; }
+p { margin: 0; }
+button, input, textarea, select { font: inherit; color: inherit; }
+svg.i { width: 22px; height: 22px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.sr-only { position: absolute !important; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+:focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; border-radius: 10px; }
+[hidden] { display: none !important; }
+
+.topbar {
+  position: sticky; top: 0; z-index: 20;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: calc(env(safe-area-inset-top, 0px) + 10px) 16px 10px;
+  background: color-mix(in srgb, var(--bg) 88%, transparent);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid transparent;
+  max-width: 760px; margin: 0 auto;
+}
+.brand { display: flex; align-items: center; gap: 10px; }
+.brand .mark { width: 30px; height: 30px; }
+.wordmark { font: 600 24px/1 var(--serif); letter-spacing: .01em; }
+.top-actions { display: flex; gap: 4px; }
+
+main {
+  max-width: 760px; margin: 0 auto;
+  padding: 6px 16px calc(var(--nav-h) + var(--safe-b) + 96px);
+}
+.view { animation: fadeIn .45s ease both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.eyebrow { font-size: 12.5px; font-weight: 600; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+.display { font-size: 32px; line-height: 1.15; margin: 4px 0 18px; }
+.section-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; margin: 4px 0 14px; }
+.section-head h1 { font-size: 30px; }
+.count { color: var(--muted); font-size: 14px; }
+
+.card {
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 18px;
+  margin-bottom: 16px;
+  transition: background-color .4s ease, border-color .4s ease;
+}
+.card h2 { font-size: 22px; }
+.card-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px; }
+.muted { color: var(--muted); }
+.small { font-size: 14px; }
+
+/* =====================================================================
+   3. BUTTONS, CHIPS, FORMS
+   ===================================================================== */
+.btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 44px; padding: 0 18px;
+  border-radius: 999px; border: 1px solid transparent;
+  background: var(--primary); color: var(--on-primary);
+  font-weight: 600; font-size: 15px; cursor: pointer;
+  transition: transform .15s ease, background-color .2s ease, opacity .2s;
+  -webkit-tap-highlight-color: transparent;
+}
+.btn:active { transform: scale(.97); }
+.btn:disabled { opacity: .45; cursor: default; }
+.btn.soft { background: var(--primary-soft); color: var(--primary-strong); }
+[data-theme="dark"] .btn.soft { color: var(--primary-strong); }
+.btn.ghost { background: transparent; color: var(--text); border-color: var(--border); }
+.btn.gold { background: var(--accent-soft); color: var(--accent-text); }
+.btn.danger { background: transparent; color: var(--danger); border-color: var(--border); }
+.btn.block { width: 100%; }
+.btn.sm { min-height: 44px; padding: 0 14px; font-size: 14px; }
+.btn svg.i { width: 19px; height: 19px; }
+.btn-row { display: flex; flex-wrap: wrap; gap: 10px; }
+
+.icon-btn {
+  width: 44px; height: 44px; display: inline-grid; place-items: center;
+  border-radius: 50%; border: 0; background: transparent; color: var(--text);
+  cursor: pointer; -webkit-tap-highlight-color: transparent;
+}
+.icon-btn:hover { background: var(--primary-soft); }
+.icon-btn[aria-pressed="true"] { color: var(--accent-text); }
+.icon-btn[aria-pressed="true"] svg.i { fill: currentColor; }
+
+.chips { display: flex; gap: 8px; overflow-x: auto; padding: 2px 2px 10px; margin: 0 -16px 6px; padding-left: 16px; padding-right: 16px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+  flex: none; min-height: 44px; padding: 0 16px; border-radius: 999px;
+  border: 1px solid var(--border); background: var(--card); color: var(--text);
+  font-size: 14.5px; cursor: pointer; display: inline-flex; align-items: center; gap: 8px;
+}
+.chip[aria-pressed="true"], .chip[aria-checked="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.dot { width: 9px; height: 9px; border-radius: 50%; background: var(--cat, var(--primary)); flex: none; }
+
+label.field { display: block; margin-bottom: 14px; }
+label.field > span { display: block; font-size: 14px; font-weight: 600; margin-bottom: 6px; }
+input[type="text"], textarea, select {
+  width: 100%; min-height: 48px; padding: 12px 14px;
+  border-radius: 14px; border: 1px solid var(--border);
+  background: var(--bg); color: var(--text); font-size: 16px;
+}
+textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: .85; }
+
+.switch { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; font-size: 15px; }
+.switch input { appearance: none; -webkit-appearance: none; width: 46px; height: 28px; border-radius: 999px; background: var(--border); position: relative; cursor: pointer; transition: background .2s; margin: 0; flex: none; }
+.switch input::after { content: ""; position: absolute; top: 3px; left: 3px; width: 22px; height: 22px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); transition: transform .2s; }
+.switch input:checked { background: var(--primary); }
+.switch input:checked::after { transform: translateX(18px); }
+
+.cat-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.cat-picker .chip { font-size: 14px; }
+
+/* =====================================================================
+   4. PAUSE: STILLNESS RING, SCRIPTURE, CHECK-IN
+   ===================================================================== */
+.presets { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+.presets .chip { justify-content: center; padding: 0 6px; }
+.ring-wrap { position: relative; width: min(260px, 72vw); aspect-ratio: 1; margin: 14px auto 10px; }
+.ring-wrap svg.ring { width: 100%; height: 100%; transform: rotate(-90deg); }
+.ring-track { fill: none; stroke: var(--primary-soft); stroke-width: 6; }
+.ring-prog { fill: none; stroke: var(--accent); stroke-width: 6; stroke-linecap: round; transition: stroke-dashoffset .25s linear; }
+.orb {
+  position: absolute; inset: 18%; border-radius: 50%;
+  background: radial-gradient(circle at 38% 32%, color-mix(in srgb, var(--primary) 35%, var(--card)) 0%, color-mix(in srgb, var(--primary) 22%, var(--card)) 55%, var(--primary-soft) 100%);
+  box-shadow: 0 0 0 1px var(--primary-soft), 0 0 46px color-mix(in srgb, var(--primary) 28%, transparent);
+  transform: scale(.6);
+  transition-property: transform; transition-timing-function: ease-in-out; transition-duration: 1.2s;
+}
+.ring-center { position: absolute; inset: 0; display: grid; place-content: center; text-align: center; pointer-events: none; }
+.phase { font: 600 22px/1.2 var(--serif); }
+.time { font-variant-numeric: tabular-nums; color: var(--muted); font-size: 15px; margin-top: 4px; }
+.cadence { text-align: center; font-size: 13px; color: var(--muted); margin-bottom: 14px; }
+.timer-controls { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; }
+
+.scripture blockquote {
+  margin: 6px 0 8px; font: 21px/1.5 var(--serif); font-style: italic;
+  padding-left: 14px; border-left: 3px solid var(--accent);
+}
+.scripture cite { display: block; font-style: normal; font-size: 14px; color: var(--muted); margin-bottom: 14px; }
+.prompt { font-size: 15.5px; margin-bottom: 14px; }
+.reflect-box { margin-top: 14px; }
+
+.checkin { background: linear-gradient(180deg, var(--accent-soft), transparent 70%), var(--card); }
+.checkin-item { border-top: 1px solid var(--border); padding-top: 14px; margin-top: 14px; }
+.checkin-item h3 { font-size: 18px; margin-bottom: 2px; }
+.checkin-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+.checkin-actions .btn { padding: 0 8px; font-size: 13.5px; }
+
+/* =====================================================================
+   5. PRAYERS
+   ===================================================================== */
+.list { display: grid; gap: 14px; }
+@media (min-width: 720px) { .list { grid-template-columns: 1fr 1fr; } }
+.prayer { margin: 0; display: flex; flex-direction: column; }
+.prayer-head { display: flex; align-items: center; gap: 8px; margin: -6px -8px 4px 0; }
+.badge { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; color: var(--muted); }
+.tag-together { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent-text); }
+.tag-together svg.i { width: 14px; height: 14px; }
+.head-actions { margin-left: auto; display: flex; }
+.prayer-title { font-size: 20px; line-height: 1.3; margin-bottom: 6px; overflow-wrap: anywhere; }
+.prayer-notes { color: var(--muted); font-size: 15px; margin-bottom: 8px; white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.prayer-meta { font-size: 13px; color: var(--muted); margin-bottom: 12px; }
+.prayer-actions { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: auto; }
+.act {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  min-height: 58px; padding: 6px 4px; border-radius: 14px;
+  border: 1px solid var(--border); background: transparent; color: var(--text);
+  font-size: 12.5px; font-weight: 600; cursor: pointer; line-height: 1.2; text-align: center;
+  -webkit-tap-highlight-color: transparent; transition: background-color .2s, transform .15s;
+}
+.act:active { transform: scale(.97); }
+.act:hover { background: var(--primary-soft); }
+.act[aria-pressed="true"] { background: var(--primary); color: var(--on-primary); border-color: var(--primary); }
+.empty { text-align: center; padding: 38px 18px; color: var(--muted); }
+.empty svg.i { width: 40px; height: 40px; color: var(--primary); opacity: .7; margin-bottom: 8px; }
+.empty h2 { color: var(--text); font-size: 21px; margin-bottom: 6px; }
+
+/* =====================================================================
+   6. GUIDED PRAYER
+   ===================================================================== */
+.guide-card { display: flex; gap: 16px; align-items: flex-start; }
+.guide-icon { width: 54px; height: 54px; flex: none; border-radius: 16px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-strong); font: 600 18px var(--serif); }
+.guide-icon.gold { background: var(--accent-soft); color: var(--accent-text); }
+.guide-card h2 { margin-bottom: 4px; }
+.guide-card p { margin-bottom: 12px; }
+.flow-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 14px; }
+.steps { display: flex; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.steps li { width: 30px; height: 6px; border-radius: 99px; background: var(--border); transition: background .3s; }
+.steps li.on { background: var(--primary); }
+.steps li.cur { background: var(--accent); }
+.flow-step { animation: fadeIn .5s ease both; }
+.acts-letter { font: 600 64px/1 var(--serif); color: var(--accent-text); margin-bottom: 4px; }
+.flow-step h2 { font-size: 26px; margin-bottom: 10px; }
+.flow-step blockquote { margin: 0 0 6px; font: italic 19px/1.5 var(--serif); padding-left: 14px; border-left: 3px solid var(--accent); }
+.flow-step cite { display: block; font-style: normal; font-size: 13.5px; color: var(--muted); margin-bottom: 14px; }
+.flow-nav { display: flex; gap: 10px; justify-content: space-between; margin-top: 8px; }
+.flow-nav .btn { flex: 1; }
+.softbar { height: 4px; border-radius: 99px; background: var(--primary-soft); overflow: hidden; margin: 0 0 16px; }
+.softbar > i { display: block; height: 100%; width: 100%; background: var(--primary); transform-origin: left; animation: fill 60s linear both; }
+@keyframes fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+.inject { background: var(--card-2); border-radius: 16px; padding: 12px 14px; margin-bottom: 14px; }
+.inject h3 { font-size: 16px; margin-bottom: 6px; }
+.inject-row { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-top: 1px solid var(--border); }
+.inject-row:first-of-type { border-top: 0; }
+.inject-row span { flex: 1; overflow-wrap: anywhere; }
+.done-mark { font: 600 44px/1.1 var(--serif); margin-bottom: 8px; }
+
+/* =====================================================================
+   7. ARCHIVE
+   ===================================================================== */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); background: var(--card-2); border-radius: 999px; padding: 4px; gap: 4px; margin-bottom: 16px; }
+.seg button { min-height: 44px; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font-weight: 600; font-size: 14px; cursor: pointer; }
+.seg button[aria-selected="true"] { background: var(--card); color: var(--text); box-shadow: var(--shadow); }
+.timeline { position: relative; padding-left: 22px; }
+.timeline::before { content: ""; position: absolute; left: 6px; top: 8px; bottom: 8px; width: 2px; background: var(--border); }
+.tl-item { position: relative; }
+.tl-item::before { content: ""; position: absolute; left: -22px; top: 24px; width: 14px; height: 14px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 0 4px var(--bg); }
+.tl-item h3 { font-size: 19px; margin: 4px 0 6px; overflow-wrap: anywhere; }
+.dates { font-size: 13.5px; color: var(--muted); display: grid; gap: 2px; margin-bottom: 8px; }
+.thanks { font: italic 16.5px/1.5 var(--serif); margin-bottom: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.refl-text { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0 10px; }
+.backup p { margin-bottom: 12px; }
+
+/* =====================================================================
+   8. BOTTOM NAV + FAB
+   ===================================================================== */
+.bottom-nav {
+  position: fixed; left: 0; right: 0; bottom: 0; z-index: 30;
+  background: color-mix(in srgb, var(--card) 94%, transparent);
+  backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+  border-top: 1px solid var(--border);
+  padding-bottom: var(--safe-b);
+}
+.tabs { display: grid; grid-template-columns: repeat(4, 1fr); max-width: 760px; margin: 0 auto; height: var(--nav-h); }
+.tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+  border: 0; background: transparent; color: var(--muted); font-size: 12px; font-weight: 600;
+  cursor: pointer; min-height: 44px; -webkit-tap-highlight-color: transparent; position: relative;
+}
+.tab[aria-selected="true"] { color: var(--primary); }
+.tab[aria-selected="true"]::before { content: ""; position: absolute; top: 0; width: 28px; height: 3px; border-radius: 0 0 4px 4px; background: var(--accent); }
+.fab {
+  position: fixed; z-index: 31; right: max(18px, calc(50vw - 380px + 18px));
+  bottom: calc(var(--nav-h) + var(--safe-b) + 16px);
+  width: 58px; height: 58px; border-radius: 20px; border: 0;
+  background: var(--primary); color: var(--on-primary); display: grid; place-items: center;
+  box-shadow: 0 6px 20px color-mix(in srgb, var(--primary) 40%, transparent); cursor: pointer;
+  transition: transform .2s ease;
+}
+.fab:active { transform: scale(.94); }
+.fab svg.i { width: 28px; height: 28px; stroke-width: 2.2; }
+
+/* =====================================================================
+   9. SHEET (MODAL) + TOAST
+   ===================================================================== */
+.backdrop {
+  position: fixed; inset: 0; z-index: 50; background: rgba(15, 18, 16, .45);
+  display: flex; align-items: flex-end; justify-content: center;
+  opacity: 0; transition: opacity .25s ease;
+}
+.backdrop.open { opacity: 1; }
+.sheet {
+  width: 100%; max-width: 560px; max-height: 92vh; overflow-y: auto;
+  background: var(--card); color: var(--text);
+  border-radius: 26px 26px 0 0; border: 1px solid var(--border);
+  padding: 8px 18px calc(22px + var(--safe-b));
+  transform: translateY(24px); transition: transform .3s ease;
+}
+.backdrop.open .sheet { transform: none; }
+@media (min-width: 640px) { .backdrop { align-items: center; } .sheet { border-radius: 26px; } }
+.sheet-head { display: flex; align-items: center; justify-content: space-between; position: sticky; top: -8px; background: var(--card); padding: 8px 0; z-index: 1; }
+.sheet-head h2 { font-size: 22px; }
+.qr-tile { background: #FFFFFF; border-radius: 18px; padding: 14px; width: min(280px, 100%); margin: 6px auto 14px; border: 1px solid var(--border); }
+.qr-tile canvas { width: 100%; height: auto; display: block; image-rendering: pixelated; }
+.code-box { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; min-height: 76px; word-break: break-all; }
+.scanner video { width: 100%; border-radius: 16px; background: #000; aspect-ratio: 1; object-fit: cover; margin-bottom: 10px; }
+.preview-card { background: var(--card-2); border-radius: 16px; padding: 14px; margin: 14px 0; }
+.card-img { width: 100%; border-radius: 14px; border: 1px solid var(--border); display: block; margin-bottom: 14px; }
+.divider { display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 13px; margin: 14px 0; }
+.divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: var(--border); }
+.setting-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 6px 0; border-top: 1px solid var(--border); min-height: 56px; }
+.toast {
+  position: fixed; left: 50%; bottom: calc(var(--nav-h) + var(--safe-b) + 90px); z-index: 60;
+  transform: translate(-50%, 20px); opacity: 0; pointer-events: none;
+  background: var(--text); color: var(--bg); padding: 12px 18px; border-radius: 14px;
+  font-size: 14.5px; max-width: min(92vw, 440px); text-align: center;
+  transition: opacity .3s ease, transform .3s ease;
+}
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
+  .orb { transform: scale(.8) !important; }
+}
+</style>
+</head>
+<body>
+<!-- =====================================================================
+     SVG ICON SPRITE (inline, no external libraries)
+     ===================================================================== -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-leaf" viewBox="0 0 24 24"><path d="M5 19c2-6 6-10 14-14-1 8-5 13-11 14-1 0-2 0-3 0z"/><path d="M5 19c3-3 6-6 9-8"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4"/></symbol>
+  <symbol id="i-hands" viewBox="0 0 24 24"><path d="M12 21V9.5c0-1.5-1-3-2.5-4.5L7 3v8l-3 4 4 6"/><path d="M12 21V9.5c0-1.5 1-3 2.5-4.5L17 3v8l3 4-4 6"/></symbol>
+  <symbol id="i-path" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></symbol>
+  <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="5" rx="1.5"/><path d="M5 9v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V9"/><path d="M10 13h4"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M9 3h6l-1 6 4 4H6l4-4z"/><path d="M12 13v8"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13.5 6.5l4 4"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-star" viewBox="0 0 24 24"><path d="M12 3l2.6 5.6 6 .7-4.5 4.1 1.2 6L12 16.4 6.7 19.4l1.2-6L3.4 9.3l6-.7z"/></symbol>
+  <symbol id="i-qr" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><path d="M14 14h3v3h-3zM20 14v.01M14 20h.01M17 20h4v-3"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 8V5a2 2 0 0 1 2-2h3M16 3h3a2 2 0 0 1 2 2v3M21 16v3a2 2 0 0 1-2 2h-3M8 21H5a2 2 0 0 1-2-2v-3M7 12h10"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10-6.5z"/></symbol>
+  <symbol id="i-pausebars" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4v4h4"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M20 12a8 8 0 0 1-14 5.3M4 12a8 8 0 0 1 14-5.3"/><path d="M18 3v4h-4M6 21v-4h4"/></symbol>
+  <symbol id="i-pen" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7-4.4-9-9c-1.3-3 .8-6.5 4-6.5 2 0 3.5 1.2 5 3 1.5-1.8 3-3 5-3 3.2 0 5.3 3.5 4 6.5-2 4.6-9 9-9 9z"/></symbol>
+  <symbol id="i-release" viewBox="0 0 24 24"><path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"/><path d="M5 21h14"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11M7 10l5 5 5-5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 15V4M7 9l5-5 5 5"/><path d="M5 20h14"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><circle cx="18" cy="5" r="2.5"/><circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M8.2 10.8l7.6-4.4M8.2 13.2l7.6 4.4"/></symbol>
+  <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="M21 16l-5-5-9 9"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13.5" r="3.5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></symbol>
+  <symbol id="i-moonstar" viewBox="0 0 24 24"><path d="M19 14.5A7.5 7.5 0 1 1 9.5 5a6 6 0 0 0 9.5 9.5z"/><path d="M17 3v3M15.5 4.5h3"/></symbol>
+</svg>
+
+<div id="app">
+  <!-- =====================================================================
+       HEADER
+       ===================================================================== -->
+  <header class="topbar">
+    <div class="brand">
+      <svg class="mark" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="var(--primary)"/><path d="M19 41c9 1 17-6 26-20-1 15-11 26-26 20z" fill="var(--bg)"/></svg>
+      <span class="wordmark">Selah</span>
+    </div>
+    <div class="top-actions">
+      <button class="icon-btn" id="themeBtn" data-action="themeToggle" aria-label="Switch to dark theme"><svg class="i"><use href="#i-moon"/></svg></button>
+      <button class="icon-btn" data-action="settings" aria-label="Settings"><svg class="i"><use href="#i-gear"/></svg></button>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ===================== PAUSE ===================== -->
+    <section id="view-pause" class="view" role="tabpanel" aria-labelledby="tab-pause" tabindex="-1">
+      <p class="eyebrow" id="todayLabel"></p>
+      <h1 class="display" id="greeting">Pause here.</h1>
+
+      <article class="card" aria-labelledby="stillTitle">
+        <div class="card-head">
+          <h2 id="stillTitle">Stillness</h2>
+          <label class="switch small"><input type="checkbox" id="chimeToggle" data-setting="chime"> Chime</label>
+        </div>
+        <div class="presets" role="radiogroup" aria-label="Timer length">
+          <button class="chip" role="radio" aria-checked="false" data-action="preset" data-min="1">1 min</button>
+          <button class="chip" role="radio" aria-checked="true" data-action="preset" data-min="3">3 min</button>
+          <button class="chip" role="radio" aria-checked="false" data-action="preset" data-min="5">5 min</button>
+          <button class="chip" role="radio" aria-checked="false" data-action="preset" data-min="10">10 min</button>
+        </div>
+        <div class="ring-wrap" role="timer" aria-labelledby="phaseLabel timeLabel">
+          <svg class="ring" viewBox="0 0 240 240" aria-hidden="true">
+            <circle class="ring-track" cx="120" cy="120" r="112"/>
+            <circle class="ring-prog" id="ringProg" cx="120" cy="120" r="112"/>
+          </svg>
+          <div class="orb" id="orb" aria-hidden="true"></div>
+          <div class="ring-center">
+            <div class="phase" id="phaseLabel">Ready when you are</div>
+            <div class="time" id="timeLabel">3:00</div>
+          </div>
+        </div>
+        <p class="cadence">Breathe in 4 · hold 4 · breathe out 6</p>
+        <div class="timer-controls">
+          <button class="btn" id="timerBtn" data-action="timerToggle"><svg class="i"><use href="#i-play"/></svg><span>Begin</span></button>
+          <button class="btn ghost" data-action="timerReset" aria-label="Reset timer"><svg class="i"><use href="#i-reset"/></svg>Reset</button>
+        </div>
+      </article>
+
+      <article class="card scripture" aria-labelledby="scriptTitle">
+        <div class="card-head">
+          <h2 id="scriptTitle">Today’s Scripture</h2>
+          <button class="icon-btn" data-action="nextVerse" aria-label="Show another verse"><svg class="i"><use href="#i-refresh"/></svg></button>
+        </div>
+        <div id="scriptureBody"></div>
+        <div class="btn-row">
+          <button class="btn soft" data-action="reflectOpen" aria-expanded="false" aria-controls="reflectBox" id="reflectBtn"><svg class="i"><use href="#i-pen"/></svg>Reflect</button>
+        </div>
+        <div class="reflect-box" id="reflectBox" hidden>
+          <label class="field"><span>Your reflection</span>
+            <textarea id="reflectText" maxlength="2000" placeholder="A few honest words…"></textarea></label>
+          <div class="btn-row">
+            <button class="btn" data-action="reflectSave">Save reflection</button>
+            <button class="btn ghost" data-action="reflectOpen">Cancel</button>
+          </div>
+        </div>
+      </article>
+
+      <div id="checkinSlot"></div>
+    </section>
+
+    <!-- ===================== PRAYERS ===================== -->
+    <section id="view-prayers" class="view" role="tabpanel" aria-labelledby="tab-prayers" tabindex="-1" hidden>
+      <div class="section-head">
+        <div><h1>Prayers</h1><p class="count" id="prayerCount"></p></div>
+        <button class="btn ghost sm" data-action="importOpen"><svg class="i"><use href="#i-scan"/></svg>Import QR / Code</button>
+      </div>
+      <div class="chips" role="group" aria-label="Filter prayers" id="filters"></div>
+      <div class="list" id="prayerList" aria-live="polite"></div>
+    </section>
+
+    <!-- ===================== GUIDED ===================== -->
+    <section id="view-guided" class="view" role="tabpanel" aria-labelledby="tab-guided" tabindex="-1" hidden>
+      <div id="guidedBody"></div>
+    </section>
+
+    <!-- ===================== ARCHIVE ===================== -->
+    <section id="view-archive" class="view" role="tabpanel" aria-labelledby="tab-archive" tabindex="-1" hidden>
+      <div class="section-head"><div><h1>Archive</h1><p class="count">What God has done, kept safe.</p></div></div>
+      <div class="seg" role="tablist" aria-label="Archive sections" id="archiveSeg"></div>
+      <div id="archiveBody"></div>
+      <article class="card backup" aria-labelledby="backupTitle">
+        <h2 id="backupTitle" style="margin-bottom:6px">Backup</h2>
+        <p class="muted small" id="backupInfo">Your prayers stay on this phone only. Save a backup file now and then.</p>
+        <div class="btn-row">
+          <button class="btn" data-action="exportData"><svg class="i"><use href="#i-download"/></svg>Export backup</button>
+          <button class="btn ghost" data-action="importFile"><svg class="i"><use href="#i-upload"/></svg>Import backup</button>
+        </div>
+        <input type="file" id="backupFile" accept="application/json,.json" hidden>
+      </article>
+    </section>
+  </main>
+
+  <button class="fab" data-action="addPrayer" aria-label="Add a prayer"><svg class="i"><use href="#i-plus"/></svg></button>
+
+  <!-- =====================================================================
+       BOTTOM NAVIGATION
+       ===================================================================== -->
+  <nav class="bottom-nav" aria-label="Main">
+    <div class="tabs" role="tablist" aria-label="Sections">
+      <button class="tab" role="tab" id="tab-pause" aria-controls="view-pause" aria-selected="true" data-action="tab" data-tab="pause"><svg class="i"><use href="#i-pause"/></svg>Pause</button>
+      <button class="tab" role="tab" id="tab-prayers" aria-controls="view-prayers" aria-selected="false" tabindex="-1" data-action="tab" data-tab="prayers"><svg class="i"><use href="#i-hands"/></svg>Prayers</button>
+      <button class="tab" role="tab" id="tab-guided" aria-controls="view-guided" aria-selected="false" tabindex="-1" data-action="tab" data-tab="guided"><svg class="i"><use href="#i-path"/></svg>Guided</button>
+      <button class="tab" role="tab" id="tab-archive" aria-controls="view-archive" aria-selected="false" tabindex="-1" data-action="tab" data-tab="archive"><svg class="i"><use href="#i-archive"/></svg>Archive</button>
+    </div>
+  </nav>
+</div>
+
+<!-- Sheet (modal) -->
+<div class="backdrop" id="backdrop" hidden>
+  <div class="sheet" id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <h2 id="sheetTitle"></h2>
+      <button class="icon-btn" data-action="closeModal" aria-label="Close"><svg class="i"><use href="#i-x"/></svg></button>
+    </div>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<noscript><p style="padding:20px">Selah needs JavaScript turned on to work.</p></noscript>
+
+<script>
+'use strict';
+/* =====================================================================
+   1. CONSTANTS & UTILITIES
+   ===================================================================== */
+const APP_VERSION = '1.1.0';
+const DAY = 86400000;
+const CATEGORIES = ['Family', 'Gratitude', 'Guidance', 'Health', 'Work', 'Intercession'];
+const SERIF = "Georgia, 'Times New Roman', serif";
+const SANS = "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif";
+
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const icon = (name, cls = 'i') => `<svg class="${cls}" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const dayKey = ts => { const d = new Date(ts); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const fmtDate = ts => new Date(ts).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+function rel(ts) {
+  const a = new Date(); a.setHours(0, 0, 0, 0);
+  const b = new Date(ts); b.setHours(0, 0, 0, 0);
+  const d = Math.round((a - b) / DAY);
+  if (d <= 0) return 'today';
+  if (d === 1) return 'yesterday';
+  if (d < 7) return d + ' days ago';
+  return fmtDate(ts);
+}
+let toastTimer = 0;
+function toast(msg) {
+  const t = $('#toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 3400);
+}
+function download(blob, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1500);
+}
+async function copyText(text) {
+  try { await navigator.clipboard.writeText(text); return true; } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let ok = false; try { ok = document.execCommand('copy'); } catch (e2) {}
+    ta.remove(); return ok;
+  }
+}
+// UTF-8 safe base64url, used for share codes and URL hashes
+function b64uEncode(str) {
+  const bytes = new TextEncoder().encode(str);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function b64uDecode(s) {
+  s = s.replace(/-/g, '+').replace(/_/g, '/');
+  while (s.length % 4) s += '=';
+  const bin = atob(s);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
+}
+
+/* =====================================================================
+   2. OFFLINE CONTENT  (Scripture: World English Bible, public domain,
+      with "the LORD" used for the divine name)
+   ===================================================================== */
+const SCRIPTURE = [
+  { ref: 'Psalm 46:10', text: 'Be still, and know that I am God. I will be exalted among the nations. I will be exalted in the earth.', prompt: 'What would it look like to be still for the next minute?' },
+  { ref: 'Matthew 11:28', text: 'Come to me, all you who labor and are heavily burdened, and I will give you rest.', prompt: 'What burden could you bring to Him today?' },
+  { ref: 'Philippians 4:6–7', text: 'In nothing be anxious, but in everything, by prayer and petition with thanksgiving, let your requests be made known to God. And the peace of God, which surpasses all understanding, will guard your hearts and your thoughts in Christ Jesus.', prompt: 'Which worry could you turn into a request right now?' },
+  { ref: 'Isaiah 40:31', text: 'But those who wait for the LORD will renew their strength. They will mount up with wings like eagles. They will run, and not be weary. They will walk, and not faint.', prompt: 'Where do you need renewed strength this week?' },
+  { ref: 'Psalm 23:1–2', text: 'The LORD is my shepherd: I shall lack nothing. He makes me lie down in green pastures. He leads me beside still waters.', prompt: 'Where are your “still waters” today?' },
+  { ref: 'Lamentations 3:22–23', text: 'It is because of the LORD’s loving kindnesses that we are not consumed, because his compassion doesn’t fail. They are new every morning. Great is your faithfulness.', prompt: 'What mercy feels new this morning?' },
+  { ref: '1 Peter 5:7', text: 'casting all your worries on him, because he cares for you.', prompt: 'Name one worry. Picture handing it over.' },
+  { ref: 'Psalm 62:1', text: 'My soul rests in God alone. My salvation is from him.', prompt: 'What else have you been leaning on for rest?' },
+  { ref: 'Isaiah 26:3', text: 'You will keep whoever’s mind is steadfast in perfect peace, because he trusts in you.', prompt: 'What helps your mind stay steady on Him?' },
+  { ref: 'John 14:27', text: 'Peace I leave with you. My peace I give to you; not as the world gives, I give to you. Don’t let your heart be troubled, neither let it be fearful.', prompt: 'Where do you need His kind of peace today?' },
+  { ref: 'Proverbs 3:5–6', text: 'Trust in the LORD with all your heart, and don’t lean on your own understanding. In all your ways acknowledge him, and he will make your paths straight.', prompt: 'What decision can you trust Him with?' },
+  { ref: 'Psalm 118:24', text: 'This is the day that the LORD has made. We will rejoice and be glad in it!', prompt: 'What is one thing to be glad about today?' },
+  { ref: '1 Thessalonians 5:16–18', text: 'Always rejoice. Pray without ceasing. In everything give thanks, for this is the will of God in Christ Jesus toward you.', prompt: 'What could you give thanks for, even in a hard thing?' },
+  { ref: 'Jeremiah 29:12', text: 'You shall call on me, and you shall go and pray to me, and I will listen to you.', prompt: 'What would you say if you knew you were truly heard?' },
+  { ref: 'Psalm 139:23–24', text: 'Search me, God, and know my heart. Try me, and know my thoughts. See if there is any wicked way in me, and lead me in the everlasting way.', prompt: 'What would you like God to gently search in you?' },
+  { ref: 'Matthew 6:6', text: 'But you, when you pray, enter into your inner room, and having shut your door, pray to your Father who is in secret; and your Father who sees in secret will reward you openly.', prompt: 'Where is your “inner room”, a quiet place to meet Him?' },
+  { ref: 'Psalm 34:18', text: 'The LORD is near to those who have a broken heart, and saves those who have a crushed spirit.', prompt: 'Who do you know with a heavy heart today?' },
+  { ref: 'Isaiah 41:10', text: 'Don’t you be afraid, for I am with you. Don’t be dismayed, for I am your God. I will strengthen you. Yes, I will help you. Yes, I will uphold you with the right hand of my righteousness.', prompt: 'What fear can you name and place beside this promise?' },
+  { ref: 'Hebrews 4:16', text: 'Let’s therefore draw near with boldness to the throne of grace, that we may receive mercy, and may find grace for help in time of need.', prompt: 'What do you need mercy or help for today?' },
+  { ref: 'Psalm 145:18', text: 'The LORD is near to all those who call on him, to all who call on him in truth.', prompt: 'How near does God feel today? Tell Him honestly.' },
+  { ref: 'Matthew 7:7', text: 'Ask, and it will be given you. Seek, and you will find. Knock, and it will be opened for you.', prompt: 'What have you stopped asking for?' },
+  { ref: 'Zephaniah 3:17', text: 'The LORD, your God, is among you, a mighty one who will save. He will rejoice over you with joy. He will calm you in his love. He will rejoice over you with singing.', prompt: 'Picture God rejoicing over you. What stirs in you?' },
+  { ref: 'Psalm 103:2', text: 'Praise the LORD, my soul, and don’t forget all his benefits;', prompt: 'Name one blessing you forgot to thank Him for.' },
+  { ref: 'Psalm 107:1', text: 'Give thanks to the LORD, for he is good, for his loving kindness endures forever.', prompt: 'Where have you seen His loving kindness lately?' },
+  { ref: 'Romans 8:28', text: 'We know that all things work together for good for those who love God, for those who are called according to his purpose.', prompt: 'Which situation do you need to trust Him with?' }
+];
+const ACTS = [
+  { key: 'A', name: 'Adoration', ref: 'Psalm 95:6', text: 'Oh come, let’s worship and bow down. Let’s kneel before the LORD, our Maker,', prompt: 'Tell God who He is to you today. Name one thing about Him that you love.' },
+  { key: 'C', name: 'Confession', ref: '1 John 1:9', text: 'If we confess our sins, he is faithful and righteous to forgive us the sins, and to cleanse us from all unrighteousness.', prompt: 'Honestly name what weighs on you. You are met with grace, not shame.' },
+  { key: 'T', name: 'Thanksgiving', ref: 'Psalm 100:4', text: 'Enter into his gates with thanksgiving, into his courts with praise. Give thanks to him, and bless his name.', prompt: 'Name three specific gifts from the last day, however small.' },
+  { key: 'S', name: 'Supplication', ref: 'Philippians 4:6', text: 'In nothing be anxious, but in everything, by prayer and petition with thanksgiving, let your requests be made known to God.', prompt: 'Bring your requests to God. Your pinned prayers are gathered below.' }
+];
+const EXAMEN = [
+  { name: 'Grace', q: 'Where did I notice grace or peace today?' },
+  { name: 'Honesty', q: 'Where did I fall short or feel anxious?' },
+  { name: 'Surrender', q: 'What am I handing over tonight?' }
+];
+const BLESSING = { ref: 'Numbers 6:24–26', text: 'The LORD bless you, and keep you. The LORD make his face to shine on you, and be gracious to you. The LORD lift up his face toward you, and give you peace.' };
+const NIGHT = { ref: 'Psalm 4:8', text: 'In peace I will both lay myself down and sleep, for you, LORD alone, make me live in safety.' };
+
+/* =====================================================================
+   3. STATE STORE  (localStorage + JSON backup / merge)
+   ===================================================================== */
+const Store = {
+  KEY: 'selah.v1',
+  state: null,
+  defaults() { return { prayers: [], reflections: [], settings: { name: '', chime: true, lastBackup: 0 } }; },
+  load() {
+    let s = null;
+    try { s = JSON.parse(localStorage.getItem(this.KEY) || 'null'); } catch (e) { s = null; }
+    const d = this.defaults();
+    this.state = {
+      prayers: Array.isArray(s && s.prayers) ? s.prayers.map(normalizePrayer).filter(Boolean) : [],
+      reflections: Array.isArray(s && s.reflections) ? s.reflections.map(normalizeReflection).filter(Boolean) : [],
+      settings: Object.assign(d.settings, (s && s.settings) || {})
+    };
+  },
+  save() {
+    try { localStorage.setItem(this.KEY, JSON.stringify(this.state)); return true; }
+    catch (e) { toast('Could not save on this phone. Please export a backup.'); return false; }
+  }
+};
+const S = () => Store.state;
+const findP = id => S().prayers.find(p => p.id === id);
+
+function normalizePrayer(p) {
+  if (!p || typeof p !== 'object' || typeof p.title !== 'string' || !p.title.trim()) return null;
+  const num = (v, f) => (typeof v === 'number' && isFinite(v) ? v : f);
+  const now = Date.now();
+  const log = Array.isArray(p.prayedLog) ? p.prayedLog.filter(t => typeof t === 'number').slice(-365) : [];
+  return {
+    id: typeof p.id === 'string' && p.id ? p.id.slice(0, 40) : uid(),
+    title: p.title.trim().slice(0, 120),
+    category: CATEGORIES.includes(p.category) ? p.category : 'Intercession',
+    notes: typeof p.notes === 'string' ? p.notes.slice(0, 1000) : '',
+    pinned: !!p.pinned,
+    status: ['active', 'answered', 'released'].includes(p.status) ? p.status : 'active',
+    createdAt: num(p.createdAt, now),
+    updatedAt: num(p.updatedAt, num(p.createdAt, now)),
+    prayedLog: log,
+    prayedCount: Math.max(0, Math.floor(num(p.prayedCount, log.length))),
+    lastPrayedAt: num(p.lastPrayedAt, log.length ? log[log.length - 1] : 0),
+    answeredAt: num(p.answeredAt, 0),
+    answerNote: typeof p.answerNote === 'string' ? p.answerNote.slice(0, 1000) : '',
+    releasedAt: num(p.releasedAt, 0),
+    together: !!p.together,
+    sharedBy: typeof p.sharedBy === 'string' ? p.sharedBy.slice(0, 40) : ''
+  };
+}
+function normalizeReflection(r) {
+  if (!r || typeof r !== 'object' || typeof r.text !== 'string' || !r.text.trim()) return null;
+  return {
+    id: typeof r.id === 'string' && r.id ? r.id.slice(0, 40) : uid(),
+    type: ['reflect', 'acts', 'examen'].includes(r.type) ? r.type : 'reflect',
+    ref: typeof r.ref === 'string' ? r.ref.slice(0, 60) : '',
+    text: r.text.slice(0, 4000),
+    createdAt: typeof r.createdAt === 'number' ? r.createdAt : Date.now()
+  };
+}
+function commit() { Store.save(); renderAll(); }
+
+function addPrayer(data) {
+  const now = Date.now();
+  const p = normalizePrayer(Object.assign({ id: uid(), createdAt: now, updatedAt: now, status: 'active' }, data));
+  S().prayers.push(p);
+  return p;
+}
+function prayedToday(p) { return p.lastPrayedAt && dayKey(p.lastPrayedAt) === dayKey(Date.now()); }
+function togglePrayed(id) {
+  const p = findP(id); if (!p) return;
+  const now = Date.now();
+  if (prayedToday(p)) {           // undo today's tap
+    p.prayedLog.pop();
+    p.prayedCount = Math.max(0, p.prayedCount - 1);
+    p.lastPrayedAt = p.prayedLog.length ? p.prayedLog[p.prayedLog.length - 1] : 0;
+    toast('Today’s prayer mark removed.');
+  } else {
+    p.prayedLog.push(now);
+    if (p.prayedLog.length > 365) p.prayedLog.shift();
+    p.prayedCount += 1;
+    p.lastPrayedAt = now;
+    toast('Prayed today. ' + (p.prayedCount === 1 ? 'The first of many.' : 'That’s ' + p.prayedCount + ' times.'));
+  }
+  p.updatedAt = now;
+  commit();
+}
+function addReflection(type, text, ref) {
+  S().reflections.unshift(normalizeReflection({ id: uid(), type, text, ref: ref || '', createdAt: Date.now() }));
+}
+function exportBackup() {
+  const st = S();
+  const data = { app: 'Selah', version: APP_VERSION, exportedAt: new Date().toISOString(), prayers: st.prayers, reflections: st.reflections, settings: { name: st.settings.name, chime: st.settings.chime } };
+  download(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }), 'selah-backup-' + dayKey(Date.now()) + '.json');
+  st.settings.lastBackup = Date.now();
+  commit();
+  toast('Backup saved to your downloads.');
+}
+function mergeBackup(obj) {
+  if (!obj || typeof obj !== 'object' || (!Array.isArray(obj.prayers) && !Array.isArray(obj.reflections))) throw new Error('This file is not a Selah backup.');
+  const st = S();
+  let added = 0, updated = 0, refl = 0;
+  (obj.prayers || []).forEach(raw => {
+    const p = normalizePrayer(raw); if (!p) return;
+    const i = st.prayers.findIndex(x => x.id === p.id);
+    if (i < 0) { st.prayers.push(p); added++; }
+    else if (p.updatedAt > st.prayers[i].updatedAt) { st.prayers[i] = p; updated++; }
+  });
+  (obj.reflections || []).forEach(raw => {
+    const r = normalizeReflection(raw); if (!r) return;
+    if (!st.reflections.some(x => x.id === r.id)) { st.reflections.push(r); refl++; }
+  });
+  st.reflections.sort((a, b) => b.createdAt - a.createdAt);
+  if (!st.settings.name && obj.settings && typeof obj.settings.name === 'string') st.settings.name = obj.settings.name.slice(0, 40);
+  commit();
+  return { added, updated, refl };
+}
+
+/* =====================================================================
+   4. THEME
+   ===================================================================== */
+const curTheme = () => document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
+function setTheme(t, remember = true) {
+  document.documentElement.setAttribute('data-theme', t);
+  if (remember) { try { localStorage.setItem('selah.theme', t); } catch (e) {} }
+  syncThemeUI();
+}
+function syncThemeUI() {
+  const dark = curTheme() === 'dark';
+  $('#metaTheme').setAttribute('content', dark ? '#14171A' : '#FAF8F5');
+  const b = $('#themeBtn');
+  b.innerHTML = icon(dark ? 'sun' : 'moon');
+  b.setAttribute('aria-label', dark ? 'Switch to light theme' : 'Switch to dark theme');
+  $$('[data-theme-pick]').forEach(x => x.setAttribute('aria-checked', String(x.dataset.themePick === curTheme())));
+}
+if (window.matchMedia) {
+  const mq = matchMedia('(prefers-color-scheme: dark)');
+  const follow = () => { let saved = null; try { saved = localStorage.getItem('selah.theme'); } catch (e) {} if (!saved) setTheme(mq.matches ? 'dark' : 'light', false); };
+  if (mq.addEventListener) mq.addEventListener('change', follow);
+}
+
+/* =====================================================================
+   5. WEB AUDIO SINGING-BOWL CHIME  (synthesised, no audio files)
+   ===================================================================== */
+const Chime = {
+  ctx: null,
+  play() {
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      this.ctx = this.ctx || new AC();
+      const ctx = this.ctx;
+      if (ctx.state === 'suspended') ctx.resume();
+      const t = ctx.currentTime + 0.02;
+      const master = ctx.createGain();
+      master.gain.setValueAtTime(0.0001, t);
+      master.gain.exponentialRampToValueAtTime(0.32, t + 0.03);
+      master.gain.exponentialRampToValueAtTime(0.0001, t + 8);
+      master.connect(ctx.destination);
+      const base = 196; // G3: warm, low bowl tone
+      // Inharmonic partials of a bowl: [ratio, level, decay seconds]
+      [[1, 1, 8], [2.02, .45, 6], [2.76, .32, 5], [5.4, .14, 3.2], [8.93, .06, 2]].forEach(([r, a, d]) => {
+        [0, 1.3].forEach(detune => { // two slightly detuned voices give the gentle "beating"
+          const o = ctx.createOscillator();
+          const g = ctx.createGain();
+          o.type = 'sine';
+          o.frequency.value = base * r + detune;
+          g.gain.setValueAtTime(a * 0.5, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + d);
+          o.connect(g); g.connect(master);
+          o.start(t); o.stop(t + d + 0.1);
+        });
+      });
+    } catch (e) { /* audio is optional */ }
+  }
+};
+
+/* =====================================================================
+   6. STILLNESS TIMER + BREATHING RING
+   ===================================================================== */
+const RING_C = 2 * Math.PI * 112;
+const Timer = {
+  dur: 180, base: 0, startAt: 0, running: false, done: false, iv: 0, phase: -1,
+  CYCLE: [{ label: 'Breathe in', s: 4, scale: 1 }, { label: 'Hold', s: 4, scale: 1 }, { label: 'Breathe out', s: 6, scale: .6 }],
+  elapsed() { return this.base + (this.running ? (performance.now() - this.startAt) / 1000 : 0); },
+  setDuration(sec) {
+    this.dur = sec;
+    $$('[data-action="preset"]').forEach(b => b.setAttribute('aria-checked', String(+b.dataset.min * 60 === sec)));
+    this.reset();
+  },
+  toggle() {
+    if (this.done) this.reset();
+    if (this.running) {
+      this.base = this.elapsed(); this.running = false; clearInterval(this.iv);
+      const orb = $('#orb'); const cur = getComputedStyle(orb).transform;
+      orb.style.transitionDuration = '0s'; orb.style.transform = cur;   // freeze the orb where it is
+      $('#phaseLabel').textContent = 'Paused';
+      this.paint();
+    } else {
+      if (this.base === 0 && S().settings.chime) Chime.play();
+      this.startAt = performance.now(); this.running = true; this.phase = -1;
+      this.iv = setInterval(() => this.tick(), 200);
+      this.tick();
+    }
+    this.updBtn();
+  },
+  reset() {
+    clearInterval(this.iv);
+    this.running = false; this.done = false; this.base = 0; this.phase = -1;
+    const orb = $('#orb'); orb.style.transitionDuration = '1.2s'; orb.style.transform = 'scale(.6)';
+    $('#phaseLabel').textContent = 'Ready when you are';
+    this.paint(); this.updBtn();
+  },
+  tick() {
+    const e = this.elapsed();
+    if (e >= this.dur) { this.finish(); return; }
+    const c = e % 14;
+    let acc = 0, idx = 0;
+    for (; idx < this.CYCLE.length; idx++) { acc += this.CYCLE[idx].s; if (c < acc) break; }
+    if (idx !== this.phase) {
+      this.phase = idx;
+      const ph = this.CYCLE[idx];
+      const orb = $('#orb');
+      orb.style.transitionDuration = Math.max(.3, acc - c) + 's';
+      orb.style.transform = 'scale(' + ph.scale + ')';
+      $('#phaseLabel').textContent = ph.label;
+    }
+    this.paint();
+  },
+  paint() {
+    const e = Math.min(this.elapsed(), this.dur);
+    const rem = Math.max(0, Math.ceil(this.dur - e - 1e-6));
+    $('#timeLabel').textContent = Math.floor(rem / 60) + ':' + String(rem % 60).padStart(2, '0');
+    $('#ringProg').style.strokeDashoffset = String(RING_C * (1 - e / this.dur));
+  },
+  finish() {
+    clearInterval(this.iv);
+    this.running = false; this.done = true; this.base = this.dur;
+    const orb = $('#orb'); orb.style.transitionDuration = '3s'; orb.style.transform = 'scale(.8)';
+    $('#phaseLabel').textContent = 'Selah';
+    this.paint();
+    $('#timeLabel').textContent = 'Rest here a moment.';
+    if (S().settings.chime) Chime.play();
+    toast('Your stillness time is complete.');
+    this.updBtn();
+  },
+  updBtn() {
+    const b = $('#timerBtn');
+    const [ic, label] = this.running ? ['pausebars', 'Pause'] : this.done ? ['play', 'Begin again'] : this.base > 0 ? ['play', 'Resume'] : ['play', 'Begin'];
+    b.innerHTML = icon(ic) + '<span>' + label + '</span>';
+  }
+};
+
+/* =====================================================================
+   7. EMBEDDED QR CODE GENERATOR  (byte mode, ECC M/L, versions 1–40,
+      Reed–Solomon over GF(256), automatic mask selection)
+   ===================================================================== */
+const QR = (() => {
+  const ECC_CW = {
+    L: [-1, 7, 10, 15, 20, 26, 18, 20, 24, 30, 18, 20, 24, 26, 30, 22, 24, 28, 30, 28, 28, 28, 28, 30, 30, 26, 28, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30, 30],
+    M: [-1, 10, 16, 26, 18, 24, 16, 18, 22, 22, 26, 30, 22, 22, 24, 24, 28, 28, 26, 26, 26, 26, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28, 28]
+  };
+  const NUM_BLOCKS = {
+    L: [-1, 1, 1, 1, 1, 1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 6, 6, 6, 6, 7, 8, 8, 9, 9, 10, 12, 12, 12, 13, 14, 15, 16, 17, 18, 19, 19, 20, 21, 22, 24, 25],
+    M: [-1, 1, 1, 1, 2, 2, 4, 4, 4, 5, 5, 5, 8, 9, 9, 10, 10, 11, 13, 14, 16, 17, 17, 18, 20, 21, 23, 25, 26, 28, 29, 31, 33, 35, 37, 38, 40, 43, 45, 47, 49]
+  };
+  const FORMAT_BITS = { L: 1, M: 0 };
+  const getBit = (x, i) => ((x >>> i) & 1) !== 0;
+
+  function rawModules(ver) {
+    let r = (16 * ver + 128) * ver + 64;
+    if (ver >= 2) { const na = Math.floor(ver / 7) + 2; r -= (25 * na - 10) * na - 55; if (ver >= 7) r -= 36; }
+    return r;
+  }
+  const dataCodewords = (ver, ecl) => Math.floor(rawModules(ver) / 8) - ECC_CW[ecl][ver] * NUM_BLOCKS[ecl][ver];
+
+  // GF(256) arithmetic with the QR polynomial 0x11D
+  function gfMul(x, y) {
+    let z = 0;
+    for (let i = 7; i >= 0; i--) { z = (z << 1) ^ ((z >>> 7) * 0x11D); z ^= ((y >>> i) & 1) * x; }
+    return z;
+  }
+  function rsDivisor(degree) {
+    const res = new Array(degree).fill(0); res[degree - 1] = 1;
+    let root = 1;
+    for (let i = 0; i < degree; i++) {
+      for (let j = 0; j < res.length; j++) { res[j] = gfMul(res[j], root); if (j + 1 < res.length) res[j] ^= res[j + 1]; }
+      root = gfMul(root, 2);
+    }
+    return res;
+  }
+  function rsRemainder(data, div) {
+    const res = div.map(() => 0);
+    for (const b of data) {
+      const f = b ^ res.shift(); res.push(0);
+      div.forEach((c, i) => { res[i] ^= gfMul(c, f); });
+    }
+    return res;
+  }
+
+  function encode(text, minEcl = 'M') {
+    const bytes = Array.from(new TextEncoder().encode(text));
+    let ver = 0, ecl = minEcl;
+    for (const tryEcl of (minEcl === 'M' ? ['M', 'L'] : ['L'])) {
+      for (let v = 1; v <= 40; v++) {
+        const bits = 4 + (v < 10 ? 8 : 16) + bytes.length * 8;
+        if (bits <= dataCodewords(v, tryEcl) * 8) { ver = v; break; }
+      }
+      if (ver) { ecl = tryEcl; break; }
+    }
+    if (!ver) throw new Error('Text too long for a QR code');
+
+    // --- data bit stream ---
+    const bb = [];
+    const push = (val, len) => { for (let i = len - 1; i >= 0; i--) bb.push((val >>> i) & 1); };
+    push(4, 4);
+    push(bytes.length, ver < 10 ? 8 : 16);
+    bytes.forEach(b => push(b, 8));
+    const cap = dataCodewords(ver, ecl) * 8;
+    push(0, Math.min(4, cap - bb.length));
+    push(0, (8 - bb.length % 8) % 8);
+    for (let pad = 0xEC; bb.length < cap; pad ^= 0xEC ^ 0x11) push(pad, 8);
+    const data = [];
+    for (let i = 0; i < bb.length; i += 8) { let v = 0; for (let j = 0; j < 8; j++) v = (v << 1) | bb[i + j]; data.push(v); }
+
+    // --- error correction + interleaving ---
+    const nb = NUM_BLOCKS[ecl][ver], eccLen = ECC_CW[ecl][ver], raw = Math.floor(rawModules(ver) / 8);
+    const numShort = nb - raw % nb, shortLen = Math.floor(raw / nb);
+    const div = rsDivisor(eccLen);
+    const blocks = [];
+    for (let i = 0, k = 0; i < nb; i++) {
+      const dat = data.slice(k, k + shortLen - eccLen + (i < numShort ? 0 : 1)); k += dat.length;
+      const ecc = rsRemainder(dat, div);
+      if (i < numShort) dat.push(0);
+      blocks.push(dat.concat(ecc));
+    }
+    const codewords = [];
+    for (let i = 0; i < blocks[0].length; i++) {
+      blocks.forEach((blk, j) => { if (i !== shortLen - eccLen || j >= numShort) codewords.push(blk[i]); });
+    }
+
+    // --- module matrix ---
+    const size = ver * 4 + 17;
+    const mod = Array.from({ length: size }, () => new Array(size).fill(false));
+    const fn = Array.from({ length: size }, () => new Array(size).fill(false));
+    const setF = (x, y, dark) => { mod[y][x] = dark; fn[y][x] = true; };
+
+    for (let i = 0; i < size; i++) { setF(6, i, i % 2 === 0); setF(i, 6, i % 2 === 0); }
+    const finder = (cx, cy) => {
+      for (let dy = -4; dy <= 4; dy++) for (let dx = -4; dx <= 4; dx++) {
+        const d = Math.max(Math.abs(dx), Math.abs(dy)), x = cx + dx, y = cy + dy;
+        if (x >= 0 && x < size && y >= 0 && y < size) setF(x, y, d !== 2 && d !== 4);
+      }
+    };
+    finder(3, 3); finder(size - 4, 3); finder(3, size - 4);
+    if (ver > 1) {
+      const na = Math.floor(ver / 7) + 2;
+      const step = Math.floor((ver * 8 + na * 3 + 5) / (na * 4 - 4)) * 2;
+      const pos = [6];
+      for (let p = size - 7; pos.length < na; p -= step) pos.splice(1, 0, p);
+      for (let i = 0; i < na; i++) for (let j = 0; j < na; j++) {
+        if ((i === 0 && j === 0) || (i === 0 && j === na - 1) || (i === na - 1 && j === 0)) continue;
+        for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) setF(pos[i] + dx, pos[j] + dy, Math.max(Math.abs(dx), Math.abs(dy)) !== 1);
+      }
+    }
+    const drawFormat = mask => {
+      const d = FORMAT_BITS[ecl] << 3 | mask;
+      let rem = d; for (let i = 0; i < 10; i++) rem = (rem << 1) ^ ((rem >>> 9) * 0x537);
+      const bits = (d << 10 | rem) ^ 0x5412;
+      for (let i = 0; i <= 5; i++) setF(8, i, getBit(bits, i));
+      setF(8, 7, getBit(bits, 6)); setF(8, 8, getBit(bits, 7)); setF(7, 8, getBit(bits, 8));
+      for (let i = 9; i < 15; i++) setF(14 - i, 8, getBit(bits, i));
+      for (let i = 0; i < 8; i++) setF(size - 1 - i, 8, getBit(bits, i));
+      for (let i = 8; i < 15; i++) setF(8, size - 15 + i, getBit(bits, i));
+      setF(8, size - 8, true);
+    };
+    drawFormat(0);
+    if (ver >= 7) {
+      let rem = ver; for (let i = 0; i < 12; i++) rem = (rem << 1) ^ ((rem >>> 11) * 0x1F25);
+      const bits = ver << 12 | rem;
+      for (let i = 0; i < 18; i++) { const c = getBit(bits, i), a = size - 11 + i % 3, b = Math.floor(i / 3); setF(a, b, c); setF(b, a, c); }
+    }
+    // zig-zag placement of codewords
+    let bi = 0;
+    for (let right = size - 1; right >= 1; right -= 2) {
+      if (right === 6) right = 5;
+      for (let vert = 0; vert < size; vert++) for (let j = 0; j < 2; j++) {
+        const x = right - j, up = ((right + 1) & 2) === 0, y = up ? size - 1 - vert : vert;
+        if (!fn[y][x] && bi < codewords.length * 8) { mod[y][x] = getBit(codewords[bi >>> 3], 7 - (bi & 7)); bi++; }
+      }
+    }
+    const maskFn = [
+      (x, y) => (x + y) % 2 === 0, (x, y) => y % 2 === 0, (x, y) => x % 3 === 0, (x, y) => (x + y) % 3 === 0,
+      (x, y) => (Math.floor(x / 3) + Math.floor(y / 2)) % 2 === 0, (x, y) => x * y % 2 + x * y % 3 === 0,
+      (x, y) => (x * y % 2 + x * y % 3) % 2 === 0, (x, y) => ((x + y) % 2 + x * y % 3) % 2 === 0
+    ];
+    const applyMask = m => { for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (!fn[y][x] && maskFn[m](x, y)) mod[y][x] = !mod[y][x]; };
+    const penalty = () => {
+      let p = 0, dark = 0;
+      const lineScore = get => {
+        for (let a = 0; a < size; a++) {
+          let run = 1;
+          for (let b = 1; b < size; b++) {
+            if (get(a, b) === get(a, b - 1)) { run++; if (run === 5) p += 3; else if (run > 5) p++; } else run = 1;
+          }
+          for (let b = 0; b + 11 <= size; b++) {
+            const s = []; for (let k = 0; k < 11; k++) s.push(get(a, b + k) ? 1 : 0);
+            const str = s.join('');
+            if (str === '10111010000' || str === '00001011101') p += 40;
+          }
+        }
+      };
+      lineScore((a, b) => mod[a][b]);
+      lineScore((a, b) => mod[b][a]);
+      for (let y = 0; y < size - 1; y++) for (let x = 0; x < size - 1; x++) {
+        const c = mod[y][x]; if (c === mod[y][x + 1] && c === mod[y + 1][x] && c === mod[y + 1][x + 1]) p += 3;
+      }
+      for (let y = 0; y < size; y++) for (let x = 0; x < size; x++) if (mod[y][x]) dark++;
+      const total = size * size;
+      p += (Math.ceil(Math.abs(dark * 20 - total * 10) / total) - 1) * 10;
+      return p;
+    };
+    let best = 0, bestP = Infinity;
+    for (let m = 0; m < 8; m++) {
+      applyMask(m); drawFormat(m);
+      const pv = penalty(); if (pv < bestP) { bestP = pv; best = m; }
+      applyMask(m);
+    }
+    applyMask(best); drawFormat(best);
+    return { size, modules: mod, version: ver, ecl, mask: best };
+  }
+
+  function toCanvas(canvas, text) {
+    const q = encode(text);
+    const quiet = 4, total = q.size + quiet * 2;
+    const scale = Math.max(4, Math.ceil(640 / total));
+    canvas.width = canvas.height = total * scale;
+    const g = canvas.getContext('2d');
+    g.fillStyle = '#FFFFFF'; g.fillRect(0, 0, canvas.width, canvas.height);
+    g.fillStyle = '#111111';
+    for (let y = 0; y < q.size; y++) for (let x = 0; x < q.size; x++) {
+      if (q.modules[y][x]) g.fillRect((x + quiet) * scale, (y + quiet) * scale, scale, scale);
+    }
+    return q;
+  }
+  return { encode, toCanvas };
+})();
+
+/* =====================================================================
+   8. SHARE CODES  (compact JSON → base64url → QR / link)
+   ===================================================================== */
+function sharePayload(p) {
+  const obj = { title: p.title.slice(0, 120), category: p.category, notes: (p.notes || '').slice(0, 280), sharedBy: (S().settings.name || '').slice(0, 40) };
+  const code = b64uEncode(JSON.stringify(obj));
+  const isWeb = /^https?:$/.test(location.protocol);
+  const link = isWeb ? location.origin + location.pathname + '#pray=' + code : '';
+  return { code, link, qrText: link || 'SELAH:' + code };
+}
+function parseShared(raw) {
+  let s = String(raw || '').trim();
+  if (!s) throw new Error('Paste a code or link first.');
+  const m = s.match(/[#&?]pray=([A-Za-z0-9_-]+)/);
+  s = m ? m[1] : s.replace(/^SELAH:/i, '').replace(/\s+/g, '');
+  let obj;
+  try { obj = JSON.parse(b64uDecode(s)); } catch (e) { throw new Error('That code could not be read. Check it was copied in full.'); }
+  if (!obj || typeof obj.title !== 'string' || !obj.title.trim()) throw new Error('That code has no prayer in it.');
+  return {
+    title: obj.title.trim().slice(0, 120),
+    category: CATEGORIES.includes(obj.category) ? obj.category : 'Intercession',
+    notes: typeof obj.notes === 'string' ? obj.notes.slice(0, 1000) : '',
+    sharedBy: typeof obj.sharedBy === 'string' ? obj.sharedBy.trim().slice(0, 40) : ''
+  };
+}
+
+/* =====================================================================
+   9. CANVAS CARD EXPORTER  (testimony / prayer card as PNG)
+   ===================================================================== */
+function wrapText(g, text, maxW) {
+  const out = [];
+  String(text).split(/\n/).forEach(para => {
+    const words = para.split(/\s+/).filter(Boolean);
+    let line = '';
+    words.forEach(w => {
+      const test = line ? line + ' ' + w : w;
+      if (g.measureText(test).width <= maxW) { line = test; return; }
+      if (line) out.push(line);
+      if (g.measureText(w).width > maxW) {
+        let part = '';
+        for (const ch of w) { if (g.measureText(part + ch).width > maxW) { out.push(part); part = ch; } else part += ch; }
+        line = part;
+      } else line = w;
+    });
+    if (line) out.push(line);
+  });
+  return out;
+}
+function clampLines(lines, max) {
+  if (lines.length <= max) return lines;
+  const out = lines.slice(0, Math.max(1, max));
+  out[out.length - 1] = out[out.length - 1].replace(/\s*\S*$/, '') + '…';
+  return out;
+}
+function roundRect(g, x, y, w, h, r) {
+  g.beginPath();
+  g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+function buildCard(p) {
+  const answered = p.status === 'answered';
+  const W = 1080, H = 1350;
+  const c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d');
+  g.fillStyle = '#FAF8F5'; g.fillRect(0, 0, W, H);
+  g.fillStyle = 'rgba(92,116,87,.09)'; g.beginPath(); g.arc(W - 110, 150, 270, 0, Math.PI * 2); g.fill();
+  g.fillStyle = 'rgba(197,155,39,.11)'; g.beginPath(); g.arc(110, H - 150, 210, 0, Math.PI * 2); g.fill();
+  g.strokeStyle = '#E4DED3'; g.lineWidth = 3; roundRect(g, 60, 60, W - 120, H - 120, 40); g.stroke();
+
+  const x = 130, maxW = W - 260;
+  let y = 200;
+  g.fillStyle = '#5C7457'; g.font = '600 30px ' + SANS;
+  if ('letterSpacing' in g) g.letterSpacing = '6px';
+  g.fillText(answered ? 'ANSWERED PRAYER' : 'PLEASE PRAY WITH ME', x, y);
+  if ('letterSpacing' in g) g.letterSpacing = '0px';
+  y += 36; g.fillStyle = '#C59B27'; g.fillRect(x, y, 96, 5); y += 100;
+
+  g.fillStyle = '#232624'; g.font = 'bold 66px ' + SERIF;
+  clampLines(wrapText(g, p.title, maxW), 4).forEach(l => { g.fillText(l, x, y); y += 82; });
+  y += 24;
+
+  const metaY = H - 450;
+  const body = answered ? (p.answerNote ? '“' + p.answerNote + '”' : 'Thank you, Lord.') : (p.notes || '');
+  if (body) {
+    g.fillStyle = '#3B3F3C'; g.font = 'italic 42px ' + SERIF;
+    const maxLines = Math.max(1, Math.floor((metaY - 40 - y) / 60));
+    clampLines(wrapText(g, body, maxW), maxLines).forEach(l => { g.fillText(l, x, y); y += 60; });
+  }
+  g.fillStyle = '#62675F'; g.font = '32px ' + SANS;
+  if (answered) {
+    g.fillText('Prayed for since ' + fmtDate(p.createdAt), x, metaY);
+    g.fillText('Answered ' + fmtDate(p.answeredAt || Date.now()), x, metaY + 48);
+  } else {
+    g.fillText(p.category + (S().settings.name ? ' · from ' + S().settings.name : ''), x, metaY + 24);
+  }
+  const verse = answered
+    ? { t: 'Give thanks to the LORD, for he is good, for his loving kindness endures forever.', r: 'Psalm 107:1' }
+    : { t: 'In everything, by prayer and petition with thanksgiving, let your requests be made known to God.', r: 'Philippians 4:6' };
+  g.fillStyle = '#4A5F46'; g.font = 'italic 31px ' + SERIF;
+  let vy = metaY + 130;
+  clampLines(wrapText(g, verse.t, maxW), 2).forEach(l => { g.fillText(l, x, vy); vy += 44; });
+  g.fillStyle = '#62675F'; g.font = '26px ' + SANS; g.fillText('— ' + verse.r, x, vy + 4);
+
+  g.fillStyle = '#5C7457'; g.beginPath(); g.arc(x + 18, H - 122, 18, 0, Math.PI * 2); g.fill();
+  g.fillStyle = '#232624'; g.font = 'bold 40px ' + SERIF; g.fillText('Selah', x + 50, H - 108);
+  return c;
+}
+
+/* =====================================================================
+   10. MODAL SHEET
+   ===================================================================== */
+const Modal = {
+  lastFocus: null, onClose: null,
+  open(title, html, { onOpen, onClose } = {}) {
+    this.lastFocus = document.activeElement;
+    this.onClose = onClose || null;
+    $('#sheetTitle').textContent = title;
+    $('#sheetBody').innerHTML = html;
+    const bd = $('#backdrop');
+    bd.hidden = false;
+    $('#app').inert = true;
+    document.body.classList.add('modal-open');
+    requestAnimationFrame(() => bd.classList.add('open'));
+    if (onOpen) onOpen($('#sheetBody'));
+    const first = $('#sheetBody').querySelector('input:not([type=hidden]):not([type=file]), textarea, select, button');
+    setTimeout(() => (first || $('#sheet [data-action="closeModal"]')).focus(), 60);
+  },
+  close() {
+    const bd = $('#backdrop');
+    if (bd.hidden) return;
+    if (this.onClose) { try { this.onClose(); } catch (e) {} this.onClose = null; }
+    bd.classList.remove('open');
+    $('#app').inert = false;
+    document.body.classList.remove('modal-open');
+    setTimeout(() => { bd.hidden = true; $('#sheetBody').innerHTML = ''; }, 260);
+    if (this.lastFocus && document.contains(this.lastFocus)) this.lastFocus.focus();
+  },
+  get isOpen() { return !$('#backdrop').hidden; }
+};
+
+/* =====================================================================
+   11. RENDERING
+   ===================================================================== */
+const ui = { tab: 'pause', filter: 'all', seg: 'answered', verseShift: 0 };
+let Flow = null; // guided prayer state: { type, step, notes[] }
+
+function todayVerse() {
+  const now = new Date();
+  const doy = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / DAY);
+  return SCRIPTURE[(doy + ui.verseShift) % SCRIPTURE.length];
+}
+function renderHeader() {
+  const now = new Date();
+  $('#todayLabel').textContent = now.toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' });
+  const h = now.getHours();
+  const name = S().settings.name ? ', ' + S().settings.name.split(' ')[0] : '';
+  $('#greeting').textContent = (h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening') + name + '. Pause here.';
+}
+function renderScripture() {
+  const v = todayVerse();
+  $('#scriptureBody').innerHTML = `
+    <blockquote>${esc(v.text)}</blockquote>
+    <cite>${esc(v.ref)} · WEB</cite>
+    <p class="prompt">${esc(v.prompt)}</p>`;
+}
+function checkinItems() {
+  const cutoff = Date.now() - 7 * DAY;
+  return S().prayers.filter(p => p.status === 'active' && p.updatedAt < cutoff)
+    .sort((a, b) => a.updatedAt - b.updatedAt).slice(0, 2);
+}
+function renderCheckin() {
+  const items = checkinItems();
+  if (!items.length) { $('#checkinSlot').innerHTML = ''; return; }
+  $('#checkinSlot').innerHTML = `
+    <article class="card checkin" aria-labelledby="checkTitle">
+      <h2 id="checkTitle">A gentle check-in</h2>
+      <p class="muted small">No pressure. These have been resting a while. Where are they now?</p>
+      ${items.map(p => `
+        <div class="checkin-item">
+          <span class="badge cat-${p.category}"><span class="dot"></span>${esc(p.category)}</span>
+          <h3>${esc(p.title)}</h3>
+          <p class="muted small">Last touched ${esc(rel(p.updatedAt))}</p>
+          <div class="checkin-actions">
+            <button class="btn soft" data-action="checkStill" data-id="${p.id}">Still Praying</button>
+            <button class="btn gold" data-action="answer" data-id="${p.id}">Mark Answered</button>
+            <button class="btn ghost" data-action="release" data-id="${p.id}">Release</button>
+          </div>
+        </div>`).join('')}
+    </article>`;
+}
+function renderFilters() {
+  const opts = [['all', 'All'], ['pinned', 'Pinned']].concat(CATEGORIES.map(c => [c, c]));
+  $('#filters').innerHTML = opts.map(([k, l]) => `<button class="chip ${CATEGORIES.includes(k) ? 'cat-' + k : ''}" data-action="filter" data-filter="${k}" aria-pressed="${ui.filter === k}">${CATEGORIES.includes(k) ? '<span class="dot"></span>' : k === 'pinned' ? icon('pin') : ''}${l}</button>`).join('');
+}
+function prayerCard(p) {
+  const today = prayedToday(p);
+  const meta = p.prayedCount ? `Prayed ${p.prayedCount} time${p.prayedCount === 1 ? '' : 's'} · last ${rel(p.lastPrayedAt)}` : 'Not prayed yet';
+  return `
+  <article class="card prayer" aria-labelledby="pt-${p.id}">
+    <div class="prayer-head">
+      <span class="badge cat-${p.category}"><span class="dot"></span>${esc(p.category)}</span>
+      ${p.together ? `<span class="tag-together">${icon('heart')}Praying Together</span>` : ''}
+      <div class="head-actions">
+        <button class="icon-btn" data-action="pin" data-id="${p.id}" aria-pressed="${p.pinned}" aria-label="${p.pinned ? 'Unpin' : 'Pin'} this prayer">${icon('pin')}</button>
+        <button class="icon-btn" data-action="editPrayer" data-id="${p.id}" aria-label="Edit this prayer">${icon('edit')}</button>
+      </div>
+    </div>
+    <h3 class="prayer-title" id="pt-${p.id}">${esc(p.title)}</h3>
+    ${p.notes ? `<p class="prayer-notes">${esc(p.notes)}</p>` : ''}
+    <p class="prayer-meta">${esc(meta)}${p.sharedBy ? ' · shared by ' + esc(p.sharedBy) : ''}</p>
+    <div class="prayer-actions">
+      <button class="act" data-action="prayed" data-id="${p.id}" aria-pressed="${!!today}">${icon('check')}${today ? 'Prayed ✓' : 'Prayed Today'}</button>
+      <button class="act" data-action="answer" data-id="${p.id}">${icon('star')}Mark Answered</button>
+      <button class="act" data-action="share" data-id="${p.id}">${icon('qr')}Share QR</button>
+    </div>
+  </article>`;
+}
+function renderPrayers() {
+  renderFilters();
+  const all = S().prayers.filter(p => p.status === 'active');
+  const list = all.filter(p => ui.filter === 'all' ? true : ui.filter === 'pinned' ? p.pinned : p.category === ui.filter)
+    .sort((a, b) => (b.pinned - a.pinned) || (b.createdAt - a.createdAt));
+  $('#prayerCount').textContent = all.length ? `${all.length} active prayer${all.length === 1 ? '' : 's'}` : '';
+  if (!all.length) {
+    $('#prayerList').innerHTML = `<div class="empty">${icon('hands')}<h2>Your prayer list is quiet</h2><p>Tap <strong>+</strong> to add your first prayer, or import one a friend shared.</p></div>`;
+  } else if (!list.length) {
+    $('#prayerList').innerHTML = `<div class="empty"><p>Nothing here yet for this filter.</p></div>`;
+  } else {
+    $('#prayerList').innerHTML = list.map(prayerCard).join('');
+  }
+}
+function renderGuided() {
+  const el = $('#guidedBody');
+  if (!Flow) {
+    el.innerHTML = `
+      <div class="section-head"><div><h1>Guided</h1><p class="count">Let a simple shape carry your prayer.</p></div></div>
+      <article class="card guide-card">
+        <div class="guide-icon" aria-hidden="true">ACTS</div>
+        <div>
+          <h2>ACTS Prayer</h2>
+          <p class="muted small">Adoration, Confession, Thanksgiving, Supplication. About 5–10 minutes. Your pinned prayers join the last step.</p>
+          <button class="btn" data-action="startActs">${icon('play')}Begin ACTS</button>
+        </div>
+      </article>
+      <article class="card guide-card">
+        <div class="guide-icon gold" aria-hidden="true">${icon('moonstar')}</div>
+        <div>
+          <h2>Evening Examen</h2>
+          <p class="muted small">A 3-minute wind-down. Three honest questions before sleep.</p>
+          <button class="btn" data-action="startExamen">${icon('play')}Begin Examen</button>
+        </div>
+      </article>`;
+    return;
+  }
+  const steps = Flow.type === 'acts' ? ACTS : EXAMEN;
+  const n = steps.length;
+  const dots = Array.from({ length: n }, (_, i) => `<li class="${i < Flow.step ? 'on' : i === Flow.step ? 'cur' : ''}"></li>`).join('');
+  const top = `<div class="flow-top">
+      <ol class="steps" aria-hidden="true">${dots}</ol>
+      <button class="btn ghost sm" data-action="flowExit">Close</button>
+    </div>`;
+  if (Flow.step >= n) { // finish screen
+    const v = Flow.type === 'acts' ? BLESSING : NIGHT;
+    const has = Flow.notes.some(t => t && t.trim());
+    el.innerHTML = `<article class="card flow">${top}
+      <div class="flow-step">
+        <p class="done-mark">Amen.</p>
+        <blockquote>${esc(v.text)}</blockquote><cite>${esc(v.ref)} · WEB</cite>
+        <label class="switch"><input type="checkbox" id="flowSave" ${has ? 'checked' : ''}> Save a summary to my reflections</label>
+        <div class="flow-nav"><button class="btn" data-action="flowDone">Done</button></div>
+      </div></article>`;
+    return;
+  }
+  const st = steps[Flow.step];
+  let inner;
+  if (Flow.type === 'acts') {
+    let inject = '';
+    if (st.key === 'S') {
+      const pinned = S().prayers.filter(p => p.status === 'active' && p.pinned);
+      inject = `<div class="inject"><h3>Your pinned prayers</h3>${pinned.length
+        ? pinned.map(p => `<div class="inject-row"><span>${esc(p.title)}</span><button class="btn ${prayedToday(p) ? '' : 'soft'} sm" data-action="prayed" data-id="${p.id}" aria-pressed="${!!prayedToday(p)}">${prayedToday(p) ? 'Prayed ✓' : 'Prayed'}</button></div>`).join('')
+        : '<p class="muted small">No pinned prayers yet. Tap the pin on a prayer card to bring it here.</p>'}</div>`;
+    }
+    inner = `<div class="acts-letter" aria-hidden="true">${st.key}</div>
+      <h2 id="flowTitle" tabindex="-1">${esc(st.name)}<span class="sr-only">, step ${Flow.step + 1} of ${n}</span></h2>
+      <blockquote>${esc(st.text)}</blockquote><cite>${esc(st.ref)} · WEB</cite>
+      <p class="prompt">${esc(st.prompt)}</p>${inject}`;
+  } else {
+    inner = `<div class="softbar" aria-hidden="true"><i></i></div>
+      <p class="eyebrow">${esc(st.name)}</p>
+      <h2 id="flowTitle" tabindex="-1">${esc(st.q)}<span class="sr-only">, step ${Flow.step + 1} of ${n}</span></h2>
+      <p class="muted small prompt">Take about a minute. There is no wrong answer.</p>`;
+  }
+  el.innerHTML = `<article class="card flow">${top}
+    <div class="flow-step">${inner}
+      <label class="field"><span>Your words (optional)</span>
+        <textarea data-flow-note maxlength="1500" placeholder="Write, or simply pray in silence…">${esc(Flow.notes[Flow.step] || '')}</textarea></label>
+      <div class="flow-nav">
+        <button class="btn ghost" data-action="flowBack" ${Flow.step === 0 ? 'disabled' : ''}>Back</button>
+        <button class="btn" data-action="flowNext">${Flow.step === n - 1 ? 'Finish' : 'Next'}</button>
+      </div>
+    </div></article>`;
+}
+function renderArchive() {
+  const st = S();
+  const answered = st.prayers.filter(p => p.status === 'answered').sort((a, b) => b.answeredAt - a.answeredAt);
+  const released = st.prayers.filter(p => p.status === 'released').sort((a, b) => b.releasedAt - a.releasedAt);
+  const refl = st.reflections;
+  const segs = [['answered', 'Answered', answered.length], ['released', 'Released', released.length], ['reflections', 'Reflections', refl.length]];
+  $('#archiveSeg').innerHTML = segs.map(([k, l, c]) => `<button role="tab" id="seg-${k}" aria-selected="${ui.seg === k}" aria-controls="archiveBody" data-action="seg" data-seg="${k}">${l} <span class="muted">${c}</span></button>`).join('');
+  $('#archiveBody').setAttribute('role', 'tabpanel');
+  $('#archiveBody').setAttribute('aria-labelledby', 'seg-' + ui.seg);
+  let html = '';
+  if (ui.seg === 'answered') {
+    html = answered.length ? `<div class="timeline">${answered.map(p => {
+      const days = Math.max(0, Math.round((p.answeredAt - p.createdAt) / DAY));
+      return `<article class="card tl-item">
+        <span class="badge cat-${p.category}"><span class="dot"></span>${esc(p.category)}</span>
+        <h3>${esc(p.title)}</h3>
+        <div class="dates"><span>Requested ${esc(fmtDate(p.createdAt))}</span><span>Answered ${esc(fmtDate(p.answeredAt))}${days ? ' · ' + days + ' day' + (days === 1 ? '' : 's') + ' later' : ''}</span></div>
+        ${p.answerNote ? `<p class="thanks">“${esc(p.answerNote)}”</p>` : ''}
+        <div class="btn-row">
+          <button class="btn gold sm" data-action="card" data-id="${p.id}">${icon('image')}Testimony card</button>
+          <button class="btn ghost sm" data-action="reopen" data-id="${p.id}">Move back to active</button>
+        </div></article>`;
+    }).join('')}</div>`
+      : `<div class="empty">${icon('star')}<h2>Testimonies will gather here</h2><p>When a prayer is answered, tap <strong>Mark Answered</strong> on its card.</p></div>`;
+  } else if (ui.seg === 'released') {
+    html = released.length ? released.map(p => `<article class="card">
+        <span class="badge cat-${p.category}"><span class="dot"></span>${esc(p.category)}</span>
+        <h3 style="font-size:18px;margin:4px 0 4px">${esc(p.title)}</h3>
+        <p class="muted small" style="margin-bottom:10px">Released ${esc(fmtDate(p.releasedAt || p.updatedAt))}</p>
+        <button class="btn ghost sm" data-action="restore" data-id="${p.id}">Restore to active</button></article>`).join('')
+      : `<div class="empty">${icon('release')}<h2>Nothing released</h2><p>Prayers you lay down with peace will rest here.</p></div>`;
+  } else {
+    const label = { reflect: 'Reflection', acts: 'ACTS prayer', examen: 'Evening Examen' };
+    html = refl.length ? refl.map(r => `<article class="card">
+        <div class="card-head" style="margin-bottom:0"><p class="eyebrow">${label[r.type]} · ${esc(fmtDate(r.createdAt))}${r.ref ? ' · ' + esc(r.ref) : ''}</p>
+        <button class="icon-btn" data-action="delReflection" data-id="${r.id}" aria-label="Delete this reflection">${icon('trash')}</button></div>
+        <p class="refl-text">${esc(r.text)}</p></article>`).join('')
+      : `<div class="empty">${icon('pen')}<h2>No reflections yet</h2><p>Tap <strong>Reflect</strong> on the Pause screen, or save a guided prayer.</p></div>`;
+  }
+  $('#archiveBody').innerHTML = html;
+  const lb = st.settings.lastBackup;
+  $('#backupInfo').textContent = 'Your prayers stay on this phone only. ' + (lb ? 'Last backup: ' + fmtDate(lb) + '.' : 'No backup saved yet.');
+}
+function renderAll() {
+  renderHeader(); renderCheckin(); renderPrayers(); renderGuided(); renderArchive();
+  $('#chimeToggle').checked = !!S().settings.chime;
+}
+function showTab(name, focus = false) {
+  ui.tab = name;
+  $$('.tab').forEach(t => {
+    const on = t.dataset.tab === name;
+    t.setAttribute('aria-selected', String(on));
+    t.tabIndex = on ? 0 : -1;
+  });
+  $$('main > .view').forEach(v => {
+    const on = v.id === 'view-' + name;
+    v.hidden = !on;
+    if (on) { v.style.animation = 'none'; void v.offsetWidth; v.style.animation = ''; }
+  });
+  window.scrollTo(0, 0);
+  if (focus) $('#view-' + name).focus({ preventScroll: true });
+}
+
+/* =====================================================================
+   12. MODAL SCREENS
+   ===================================================================== */
+function openPrayerForm(id) {
+  const p = id ? findP(id) : null;
+  const cat = p ? p.category : (CATEGORIES.includes(ui.filter) ? ui.filter : 'Family');
+  Modal.open(p ? 'Edit prayer' : 'New prayer', `
+    <form id="prayerForm" data-id="${p ? p.id : ''}" novalidate>
+      <label class="field"><span>What are you praying for?</span>
+        <input type="text" name="title" maxlength="120" required value="${p ? esc(p.title) : ''}" placeholder="e.g. Wisdom for Mom’s surgery"></label>
+      <fieldset class="field" style="border:0;padding:0;margin:0 0 14px"><legend style="font-size:14px;font-weight:600;margin-bottom:6px">Category</legend>
+        <div class="cat-picker" role="radiogroup" aria-label="Category">
+          ${CATEGORIES.map(c => `<button type="button" class="chip cat-${c}" role="radio" aria-checked="${c === cat}" data-action="pickCat" data-cat="${c}"><span class="dot"></span>${c}</button>`).join('')}
+        </div>
+        <input type="hidden" name="category" value="${cat}"></fieldset>
+      <label class="field"><span>Notes (optional)</span>
+        <textarea name="notes" maxlength="1000" placeholder="Details, names, a verse you’re holding onto…">${p ? esc(p.notes) : ''}</textarea></label>
+      <label class="switch" style="margin-bottom:14px"><input type="checkbox" name="pinned" ${p && p.pinned ? 'checked' : ''}> Pin to the top (and to ACTS Supplication)</label>
+      <div class="btn-row">
+        <button class="btn" type="submit" style="flex:1">${p ? 'Save changes' : 'Add prayer'}</button>
+        ${p ? `<button class="btn danger" type="button" data-action="deletePrayer" data-id="${p.id}">${icon('trash')}Delete</button>` : ''}
+      </div>
+    </form>`);
+}
+function openAnswer(id) {
+  const p = findP(id); if (!p) return;
+  Modal.open('Mark answered', `
+    <form id="answerForm" data-id="${p.id}">
+      <p class="muted small" style="margin-bottom:6px">${esc(p.category)}</p>
+      <h3 style="font-size:20px;margin-bottom:14px">${esc(p.title)}</h3>
+      <label class="field"><span>A note of thanksgiving (optional)</span>
+        <textarea name="note" maxlength="1000" placeholder="How did God answer? What do you want to remember?"></textarea></label>
+      <button class="btn block" type="submit">${icon('star')}Move to Answered</button>
+    </form>`);
+}
+function openShare(id) {
+  const p = findP(id); if (!p) return;
+  const sp = sharePayload(p);
+  const canShare = !!navigator.share;
+  Modal.open('Share this prayer', `
+    <p class="muted small">Let a friend scan this with Selah’s <strong>Import QR / Code</strong>. No internet needed.</p>
+    <div class="qr-tile"><canvas id="qrCanvas" role="img" aria-label="QR code for the prayer: ${esc(p.title)}"></canvas></div>
+    <label class="field"><span>Share code</span><textarea class="code-box" id="shareCode" readonly>${esc(sp.link || sp.code)}</textarea></label>
+    <div class="btn-row">
+      <button class="btn" data-action="copyCode">${icon('copy')}Copy ${sp.link ? 'link' : 'code'}</button>
+      ${canShare ? `<button class="btn ghost" data-action="shareNative">${icon('share')}Share…</button>` : ''}
+      <button class="btn ghost" data-action="downloadQR">${icon('download')}Save QR</button>
+      <button class="btn gold" data-action="card" data-id="${p.id}">${icon('image')}Prayer card</button>
+    </div>
+    ${S().settings.name ? '' : '<p class="muted small" style="margin-top:12px">Tip: add your name in <strong>Settings</strong> so friends know who shared it.</p>'}`,
+  { onOpen: () => {
+    try { QR.toCanvas($('#qrCanvas'), sp.qrText); }
+    catch (e) { $('.qr-tile').innerHTML = '<p class="small" style="color:#333">This prayer is too long for a QR code. Use the code below.</p>'; }
+    Modal.share = { p, sp };
+  } });
+}
+let scanStream = null, scanLoop = 0, pendingImport = null;
+function stopScan() {
+  clearTimeout(scanLoop);
+  if (scanStream) { scanStream.getTracks().forEach(t => t.stop()); scanStream = null; }
+  const box = $('#scanBox'); if (box) box.hidden = true;
+}
+function openImport(prefill) {
+  pendingImport = null;
+  const canDetect = 'BarcodeDetector' in window;
+  Modal.open('Import a shared prayer', `
+    <p class="muted small" style="margin-bottom:12px">Add a prayer someone shared with you. It gets a <strong>Praying Together</strong> tag.</p>
+    ${canDetect ? `
+      <button class="btn block" data-action="scanStart">${icon('camera')}Scan with camera</button>
+      <div class="scanner" id="scanBox" hidden><video id="scanVideo" playsinline muted aria-label="Camera view"></video>
+        <button class="btn ghost block" data-action="scanStop">Stop camera</button></div>
+      <label class="btn ghost block" style="margin-top:10px">${icon('image')}Read QR from a photo<input type="file" accept="image/*" id="qrPhoto" hidden></label>
+      <div class="divider">or</div>`
+      : `<p class="small preview-card">Camera scanning isn’t available in this browser. Paste the code or link below instead.</p>`}
+    <label class="field"><span>Paste a code or link</span>
+      <textarea id="importText" class="code-box" placeholder="SELAH:… or a link with #pray=…">${esc(prefill || '')}</textarea></label>
+    <button class="btn ghost block" data-action="importCheck">Read code</button>
+    <div id="importPreview" aria-live="polite"></div>`,
+  { onOpen: () => { if (prefill) showImportPreview(prefill); }, onClose: stopScan });
+}
+function showImportPreview(raw) {
+  const box = $('#importPreview'); if (!box) return;
+  try {
+    const d = parseShared(raw);
+    pendingImport = d;
+    box.innerHTML = `<div class="preview-card">
+      <span class="badge cat-${d.category}"><span class="dot"></span>${esc(d.category)}</span>
+      <h3 style="font-size:19px;margin:4px 0 6px">${esc(d.title)}</h3>
+      ${d.notes ? `<p class="small" style="white-space:pre-wrap;margin-bottom:6px">${esc(d.notes)}</p>` : ''}
+      <p class="muted small">${d.sharedBy ? 'Shared by ' + esc(d.sharedBy) : 'Shared with you'}</p></div>
+      <button class="btn block" data-action="importConfirm">${icon('heart')}Add to my prayers</button>`;
+  } catch (e) {
+    pendingImport = null;
+    box.innerHTML = `<p class="preview-card small" role="alert">${esc(e.message)}</p>`;
+  }
+}
+async function startScan() {
+  const box = $('#scanBox'), video = $('#scanVideo');
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    scanStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'environment' }, audio: false });
+    box.hidden = false;
+    video.srcObject = scanStream;
+    await video.play();
+    const loop = async () => {
+      if (!scanStream) return;
+      try {
+        const codes = await det.detect(video);
+        if (codes.length) { const val = codes[0].rawValue; stopScan(); $('#importText').value = val; showImportPreview(val); return; }
+      } catch (e) {}
+      scanLoop = setTimeout(loop, 250);
+    };
+    loop();
+  } catch (e) {
+    stopScan();
+    toast('Camera could not start. Allow camera access, or paste the code instead.');
+  }
+}
+async function readQrPhoto(file) {
+  try {
+    const det = new BarcodeDetector({ formats: ['qr_code'] });
+    const bmp = await createImageBitmap(file);
+    const codes = await det.detect(bmp);
+    if (!codes.length) { toast('No QR code found in that photo.'); return; }
+    $('#importText').value = codes[0].rawValue;
+    showImportPreview(codes[0].rawValue);
+  } catch (e) { toast('That photo could not be read.'); }
+}
+function openCard(id) {
+  const p = findP(id); if (!p) return;
+  const c = buildCard(p);
+  const url = c.toDataURL('image/png');
+  const kind = p.status === 'answered' ? 'testimony' : 'prayer';
+  Modal.open(kind === 'testimony' ? 'Testimony card' : 'Prayer card', `
+    <img class="card-img" src="${url}" alt="${kind === 'testimony' ? 'Testimony' : 'Prayer'} card for: ${esc(p.title)}">
+    <div class="btn-row">
+      <button class="btn" data-action="cardDownload">${icon('download')}Save image</button>
+      ${navigator.canShare ? `<button class="btn ghost" data-action="cardShare">${icon('share')}Share…</button>` : ''}
+    </div>`, { onOpen: () => { Modal.card = { canvas: c, name: 'selah-' + kind + '-' + dayKey(Date.now()) + '.png' }; } });
+}
+function openSettings() {
+  const st = S().settings;
+  Modal.open('Settings', `
+    <label class="field"><span>Your name</span>
+      <input type="text" id="setName" maxlength="40" value="${esc(st.name)}" placeholder="Shown when you share a prayer"></label>
+    <div class="setting-row"><span>Theme</span>
+      <div class="btn-row" role="radiogroup" aria-label="Theme">
+        <button class="chip" role="radio" data-action="pickTheme" data-theme-pick="light" aria-checked="${curTheme() === 'light'}">${icon('sun')}Light</button>
+        <button class="chip" role="radio" data-action="pickTheme" data-theme-pick="dark" aria-checked="${curTheme() === 'dark'}">${icon('moon')}Dark</button>
+      </div></div>
+    <div class="setting-row"><label class="switch"><input type="checkbox" id="setChime" ${st.chime ? 'checked' : ''}> Singing-bowl chime for Stillness</label>
+      <button class="btn ghost sm" data-action="testChime">Test</button></div>
+    <div class="setting-row" style="display:block;padding-top:14px">
+      <p class="small muted">Everything stays on this phone. Nothing is sent online. Use <strong>Export backup</strong> in Archive to keep a copy.</p>
+      <p class="small muted" style="margin-top:8px">Scripture: World English Bible (public domain), using “the LORD” for the divine name.</p>
+      <p class="small muted" style="margin-top:8px">Selah version ${APP_VERSION}</p>
+    </div>`);
+}
+
+/* =====================================================================
+   13. ACTIONS (event delegation)
+   ===================================================================== */
+const Actions = {
+  tab: (_, b) => showTab(b.dataset.tab),
+  themeToggle: () => setTheme(curTheme() === 'dark' ? 'light' : 'dark'),
+  pickTheme: (_, b) => setTheme(b.dataset.themePick),
+  settings: () => openSettings(),
+  testChime: () => Chime.play(),
+  preset: (_, b) => Timer.setDuration(+b.dataset.min * 60),
+  timerToggle: () => Timer.toggle(),
+  timerReset: () => Timer.reset(),
+  nextVerse: () => { ui.verseShift++; renderScripture(); },
+  reflectOpen: () => {
+    const box = $('#reflectBox'), open = box.hidden;
+    box.hidden = !open;
+    $('#reflectBtn').setAttribute('aria-expanded', String(open));
+    if (open) $('#reflectText').focus(); else $('#reflectBtn').focus();
+  },
+  reflectSave: () => {
+    const t = $('#reflectText').value.trim();
+    if (!t) { toast('Write a few words first.'); return; }
+    addReflection('reflect', t, todayVerse().ref);
+    $('#reflectText').value = '';
+    Actions.reflectOpen();
+    commit();
+    toast('Saved to your reflections in Archive.');
+  },
+  checkStill: id => { const p = findP(id); if (!p) return; p.updatedAt = Date.now(); commit(); toast('Still praying. Faithful is the One who hears.'); },
+  release: id => {
+    const p = findP(id); if (!p) return;
+    p.status = 'released'; p.releasedAt = p.updatedAt = Date.now(); p.pinned = false;
+    commit(); toast('Released with peace. You can restore it from Archive.');
+  },
+  answer: id => openAnswer(id),
+  filter: (_, b) => { ui.filter = b.dataset.filter; renderPrayers(); },
+  addPrayer: () => openPrayerForm(),
+  editPrayer: id => openPrayerForm(id),
+  pickCat: (_, b) => {
+    $$('[data-action="pickCat"]').forEach(x => x.setAttribute('aria-checked', String(x === b)));
+    $('#prayerForm [name="category"]').value = b.dataset.cat;
+  },
+  deletePrayer: id => {
+    if (!confirm('Delete this prayer for good? This cannot be undone.')) return;
+    S().prayers = S().prayers.filter(p => p.id !== id);
+    Modal.close(); commit(); toast('Prayer deleted.');
+  },
+  pin: id => { const p = findP(id); if (!p) return; p.pinned = !p.pinned; p.updatedAt = Date.now(); commit(); toast(p.pinned ? 'Pinned. It will appear in ACTS Supplication.' : 'Unpinned.'); },
+  prayed: id => togglePrayed(id),
+  share: id => openShare(id),
+  copyCode: async () => { const ok = await copyText($('#shareCode').value); toast(ok ? 'Copied. Paste it in a message to a friend.' : 'Could not copy. Select the code and copy it.'); },
+  shareNative: async () => {
+    const { p, sp } = Modal.share || {};
+    if (!sp) return;
+    try { await navigator.share({ title: 'Pray with me: ' + p.title, text: 'Please pray with me: ' + p.title + '\nOpen in Selah → Import QR / Code:\n' + (sp.link || 'SELAH:' + sp.code) }); } catch (e) {}
+  },
+  downloadQR: () => {
+    const c = $('#qrCanvas'); if (!c || !c.width) return;
+    c.toBlob(b => download(b, 'selah-prayer-qr.png'));
+  },
+  card: id => openCard(id),
+  cardDownload: () => { const m = Modal.card; if (m) m.canvas.toBlob(b => { download(b, m.name); toast('Image saved to your downloads.'); }); },
+  cardShare: () => {
+    const m = Modal.card; if (!m) return;
+    m.canvas.toBlob(async b => {
+      const file = new File([b], m.name, { type: 'image/png' });
+      try {
+        if (navigator.canShare && navigator.canShare({ files: [file] })) await navigator.share({ files: [file], title: 'Selah' });
+        else { download(b, m.name); toast('Sharing isn’t supported here, so the image was saved.'); }
+      } catch (e) {}
+    });
+  },
+  importOpen: () => openImport(),
+  importCheck: () => showImportPreview($('#importText').value),
+  importConfirm: () => {
+    const d = pendingImport; if (!d) return;
+    const dupe = S().prayers.some(p => p.status === 'active' && p.title === d.title && p.sharedBy === d.sharedBy);
+    if (dupe) { toast('This prayer is already in your list.'); return; }
+    addPrayer(Object.assign({}, d, { together: true }));
+    pendingImport = null;
+    if (/[#&]pray=/.test(location.hash)) history.replaceState(null, '', location.pathname + location.search);
+    Modal.close(); ui.filter = 'all'; commit(); showTab('prayers');
+    toast('Added. You’re praying together.');
+  },
+  scanStart: () => startScan(),
+  scanStop: () => stopScan(),
+  startActs: () => { Flow = { type: 'acts', step: 0, notes: [] }; renderGuided(); focusFlow(); },
+  startExamen: () => { Flow = { type: 'examen', step: 0, notes: [] }; renderGuided(); focusFlow(); },
+  flowNext: () => { Flow.step++; renderGuided(); focusFlow(); window.scrollTo(0, 0); },
+  flowBack: () => { if (Flow.step > 0) Flow.step--; renderGuided(); focusFlow(); },
+  flowExit: () => {
+    if (Flow && Flow.notes.some(t => t && t.trim()) && !confirm('Close without saving your words?')) return;
+    Flow = null; renderGuided();
+  },
+  flowDone: () => {
+    const save = $('#flowSave') && $('#flowSave').checked;
+    const steps = Flow.type === 'acts' ? ACTS : EXAMEN;
+    if (save) {
+      const lines = steps.map((s, i) => (Flow.notes[i] || '').trim() ? (s.name + ': ' + Flow.notes[i].trim()) : '').filter(Boolean);
+      const text = lines.length ? lines.join('\n\n') : (Flow.type === 'acts' ? 'Prayed through ACTS.' : 'Finished the Evening Examen.');
+      addReflection(Flow.type, text, '');
+      toast('Saved to your reflections. Amen.');
+    } else toast('Amen. Go in peace.');
+    Flow = null; commit();
+  },
+  seg: (_, b) => { ui.seg = b.dataset.seg; renderArchive(); },
+  reopen: id => { const p = findP(id); if (!p) return; p.status = 'active'; p.answeredAt = 0; p.updatedAt = Date.now(); commit(); toast('Moved back to your active prayers.'); },
+  restore: id => { const p = findP(id); if (!p) return; p.status = 'active'; p.releasedAt = 0; p.updatedAt = Date.now(); commit(); toast('Restored to your active prayers.'); },
+  delReflection: id => {
+    if (!confirm('Delete this reflection?')) return;
+    S().reflections = S().reflections.filter(r => r.id !== id); commit();
+  },
+  exportData: () => exportBackup(),
+  importFile: () => $('#backupFile').click(),
+  closeModal: () => Modal.close()
+};
+function focusFlow() { const h = $('#flowTitle'); if (h) h.focus({ preventScroll: true }); }
+
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-action]');
+  if (b && !b.disabled && Actions[b.dataset.action]) { e.preventDefault(); Actions[b.dataset.action](b.dataset.id, b, e); return; }
+  if (e.target === $('#backdrop')) Modal.close();
+});
+document.addEventListener('submit', e => {
+  const f = e.target;
+  e.preventDefault();
+  if (f.id === 'prayerForm') {
+    const el = f.elements;
+    const title = el.title.value.trim();
+    if (!title) { el.title.focus(); toast('Please add a title for this prayer.'); return; }
+    const data = { title, category: el.category.value, notes: el.notes.value.trim(), pinned: el.pinned.checked };
+    const id = f.dataset.id;
+    if (id) { const p = findP(id); Object.assign(p, normalizePrayer(Object.assign({}, p, data)), { updatedAt: Date.now() }); toast('Prayer updated.'); }
+    else {
+      addPrayer(data); ui.filter = 'all';
+      toast('Prayer added.');
+    }
+    Modal.close(); commit();
+    if (!id) showTab('prayers');
+  } else if (f.id === 'answerForm') {
+    const p = findP(f.dataset.id); if (!p) return;
+    p.status = 'answered'; p.answeredAt = p.updatedAt = Date.now(); p.answerNote = f.elements.note.value.trim(); p.pinned = false;
+    Modal.close(); ui.seg = 'answered'; commit();
+    toast('Praise God! Saved to your Archive.');
+  }
+});
+document.addEventListener('input', e => {
+  if (e.target.matches('[data-flow-note]') && Flow) Flow.notes[Flow.step] = e.target.value;
+});
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'chimeToggle' || t.id === 'setChime') { S().settings.chime = t.checked; Store.save(); $('#chimeToggle').checked = t.checked; }
+  else if (t.id === 'setName') { S().settings.name = t.value.trim().slice(0, 40); Store.save(); renderHeader(); }
+  else if (t.id === 'qrPhoto' && t.files[0]) readQrPhoto(t.files[0]);
+  else if (t.id === 'backupFile' && t.files[0]) {
+    const file = t.files[0];
+    const r = new FileReader();
+    r.onload = () => {
+      try {
+        const res = mergeBackup(JSON.parse(r.result));
+        toast(`Backup merged: ${res.added} new, ${res.updated} updated, ${res.refl} reflections.`);
+      } catch (err) { toast(err.message && err.message.includes('Selah') ? err.message : 'That file could not be read as a Selah backup.'); }
+      t.value = '';
+    };
+    r.readAsText(file);
+  }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && Modal.isOpen) { Modal.close(); return; }
+  // Arrow keys move between bottom tabs
+  if (e.target.matches('.tab') && (e.key === 'ArrowRight' || e.key === 'ArrowLeft')) {
+    const tabs = $$('.tab'), i = tabs.indexOf(e.target);
+    const n = tabs[(i + (e.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length];
+    n.focus(); showTab(n.dataset.tab);
+  }
+});
+function checkHash() { if (/[#&]pray=/.test(location.hash)) { showTab('prayers'); openImport(location.href); } }
+window.addEventListener('hashchange', checkHash);
+
+/* =====================================================================
+   14. BOOT
+   ===================================================================== */
+Store.load();
+syncThemeUI();
+$('#ringProg').style.strokeDasharray = String(RING_C);
+renderScripture();
+renderAll();
+Timer.setDuration(180);
+checkHash();
+// Offline cache for the hosted version (service workers don't run from file://)
+if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>
